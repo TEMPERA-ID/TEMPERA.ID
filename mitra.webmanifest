@@ -1,16 +1,36 @@
 {
-  "name": "Mitra Tempera",
+  "id": "https://tempera.id/mitra.html",
+  "name": "Mitra TEMPERA",
   "short_name": "Mitra",
-  "description": "Dashboard mitra pengemudi Tempera.",
-  "start_url": "./mitra.html",
-  "scope": "./mitra.html",
+  "description": "Dashboard mitra pengemudi TEMPERA.",
+  "start_url": "https://tempera.id/mitra.html?source=pwa",
+  "scope": "https://tempera.id/",
   "display": "standalone",
-  "background_color": "#0a0a0a",
-  "theme_color": "#0a0a0a",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "background_color": "#f1f5f9",
+  "theme_color": "#0891b2",
   "lang": "id",
   "icons": [
-    { "src": "images/mitra-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "images/mitra-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "images/mitra-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "https://tempera.id/images/mitra-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://tempera.id/images/mitra-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://tempera.id/images/mitra-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
