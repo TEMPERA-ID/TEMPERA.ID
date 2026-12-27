@@ -78,6 +78,7 @@ Deno.serve(async req => {
     if (err) return jawab({ ok: false, error: err }, 400);
     const aman: Record<string, unknown> = {
       customer_name: bersih(data.customer_name, 120),
+      customer_wa: bersih(data.customer_wa, 20),
       trip_date: String(data.trip_date),
       trip_time: String(data.trip_time),
       fleet_name: bersih(data.fleet_name, 100),
