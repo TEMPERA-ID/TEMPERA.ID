@@ -220,6 +220,7 @@ table.mini thead th{border-top:0;font-size:12px;color:var(--muted)}
     <button type="button" data-tab="pendapatan">Pendapatan</button>
     <button type="button" data-tab="referral">Referral</button>
     <button type="button" data-tab="kas">Kas</button>
+    <button type="button" data-tab="dokumen">Dokumen</button>
     <button type="button" data-tab="akun">Akun</button>
   </nav>
   <section id="tTrip" class="list"><div class="loading">Memuat…</div></section>
@@ -227,6 +228,7 @@ table.mini thead th{border-top:0;font-size:12px;color:var(--muted)}
   <section id="tPendapatan" class="list" hidden></section>
   <section id="tReferral" class="list" hidden></section>
   <section id="tKas" class="list" hidden></section>
+  <section id="tDokumen" class="list" hidden></section>
   <section id="tAkun" hidden>
     <div class="card">
       <h2>Ganti PIN</h2>
@@ -805,13 +807,67 @@ function kartuRiwayat(o){
     <div style="margin-top:6px">${o.dibayar?`<span class="tag paid" style="margin-left:0">✓ Sudah dibayar admin ${rp(o.bayar_admin)}</span>`:`<span class="tag unpaid" style="margin-left:0">Belum dibayar ${o.bayar_admin>=0?rp(o.bayar_admin):'(kamu setor '+rp(-o.bayar_admin)+')'}</span>`}${o.dp&&!o.dibayar?'<div class="note">Pesanan DP: admin membayar DP dikurangi potongan; sisanya sudah kamu terima tunai.</div>':''}</div>
   </article>`;
 }
-const TABS={trip:'#tTrip',foto:'#tFoto',pendapatan:'#tPendapatan',referral:'#tReferral',kas:'#tKas',akun:'#tAkun'};
+const TABS={trip:'#tTrip',foto:'#tFoto',pendapatan:'#tPendapatan',referral:'#tReferral',kas:'#tKas',dokumen:'#tDokumen',akun:'#tAkun'};
 function pilihTab(tab){
   document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.tab===tab));
   Object.entries(TABS).forEach(([k,sel])=>{ $(sel).hidden=k!==tab; });
   if(tab==='referral') gambarStiker();
+  if(tab==='dokumen') muatDokumenManual();
 }
 $('#tabs').addEventListener('click',(e)=>{ const b=e.target.closest('[data-tab]'); if(b) pilihTab(b.dataset.tab); });
+
+/* ---------- DOKUMEN MANUAL MITRA ---------- */
+let dokumenManual=[];
+function renderDokumenManual(){
+  const root=$('#tDokumen');
+  const kartu=dokumenManual.map(x=>`<article class="card">
+    <div class="row" style="border-top:0"><b>${esc(x.jenis==='invoice'?'Invoice':'Surat jalan')}</b><span class="tag">${esc(x.status)}</span></div>
+    <div class="note">${esc(x.nomor||'-')} · ${esc(tglPendek(x.dibuat_pada))}</div>
+    <div><b>${esc(x.data?.customer_name||'-')}</b> · ${esc(x.data?.fleet_name||'-')}</div>
+    <div class="note">${esc(tglPendek(x.data?.trip_date))} · ${esc(x.data?.trip_time||'-')}</div>
+    <div class="acts"><a class="btn sm" href="${esc(x.url)}" target="_blank" rel="noopener">Buka dokumen</a><button class="btn ghost sm" type="button" data-copy-doc="${esc(x.url)}">Salin tautan</button></div>
+  </article>`).join('');
+  root.innerHTML=`<div class="card">
+    <h2>Buat dokumen manual</h2>
+    <p class="note">Dokumen ini terpisah dari pesanan otomatis dan tidak mengubah pendapatan maupun komisi.</p>
+    <form id="fDokumenManual">
+      <label>Jenis dokumen<select id="dmJenis"><option value="invoice">Invoice</option><option value="surat_jalan">Surat jalan</option></select></label>
+      <label>Nama pelanggan<input id="dmNama" maxlength="120" required></label>
+      <label>Tanggal perjalanan<input id="dmTanggal" type="date" required></label>
+      <label>Jam perjalanan<input id="dmJam" type="time" value="08:00" required></label>
+      <label>Armada<input id="dmArmada" maxlength="100" placeholder="Avanza, Xpander, dll." required></label>
+      <label>Jumlah peserta<input id="dmPax" type="number" min="1" max="100" value="4"></label>
+      <label>Titik jemput<input id="dmJemput" maxlength="500"></label>
+      <label>Tujuan / rute<input id="dmTujuan" maxlength="1000"></label>
+      <div id="dmInvoiceFields">
+        <label>Total invoice (Rp)<input id="dmTotal" type="number" min="0" step="1" value="0"></label>
+        <label>Status pembayaran<select id="dmBayar"><option value="belum_dicatat">Belum dicatat</option><option value="dp_dicatat">DP dicatat</option><option value="lunas_dicatat">Lunas dicatat</option></select></label>
+        <label>Jumlah sudah dibayar (Rp)<input id="dmDibayar" type="number" min="0" step="1" value="0"></label>
+        <label>Catatan pembayaran<input id="dmCatatan" maxlength="200"></label>
+      </div>
+      <button class="btn full" type="submit">Terbitkan dokumen</button><div class="msg" id="dmMsg" role="alert"></div>
+    </form>
+  </div><h2>Dokumen yang pernah diterbitkan</h2>${kartu||'<div class="card empty">Belum ada dokumen manual.</div>'}`;
+  $('#dmJenis').addEventListener('change',()=>{$('#dmInvoiceFields').hidden=$('#dmJenis').value!=='invoice';});
+  $('#fDokumenManual').addEventListener('submit',buatDokumenManual);
+  root.querySelectorAll('[data-copy-doc]').forEach(b=>b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(b.dataset.copyDoc);b.textContent='Tersalin';}catch(e){prompt('Salin tautan dokumen',b.dataset.copyDoc);}}));
+}
+async function muatDokumenManual(){
+  const root=$('#tDokumen');root.innerHTML='<div class="loading">Memuat dokumen…</div>';
+  const r=await api('dokumen-manual-mitra',{aksi:'daftar',token:token.get()});
+  if(!r.ok){if(r.keluar){token.del();tampil('vMasuk');return;}root.innerHTML='<div class="card empty">'+esc(r.error||'Dokumen gagal dimuat.')+'</div>';return;}
+  dokumenManual=r.documents||[];renderDokumenManual();
+}
+async function buatDokumenManual(e){
+  e.preventDefault();const f=e.target,m=$('#dmMsg'),jenis=$('#dmJenis').value;
+  const data={customer_name:$('#dmNama').value,trip_date:$('#dmTanggal').value,trip_time:$('#dmJam').value,fleet_name:$('#dmArmada').value,pax:Number($('#dmPax').value||1),pickup_note:$('#dmJemput').value,destinations:$('#dmTujuan').value};
+  if(jenis==='invoice')Object.assign(data,{total:Number($('#dmTotal').value),payment_status:$('#dmBayar').value,paid_amount:Number($('#dmDibayar').value||0),payment_note:$('#dmCatatan').value});
+  sibuk(f,true);pesan(m,'Menerbitkan…');
+  const r=await api('dokumen-manual-mitra',{aksi:'buat',token:token.get(),jenis,data});sibuk(f,false);
+  if(!r.ok){pesan(m,r.error||'Dokumen gagal diterbitkan.','err');return;}
+  pesan(m,'Dokumen berhasil diterbitkan.','ok');window.open(r.document.url,'_blank','noopener');await muatDokumenManual();
+}
+
 $('#dMuat').addEventListener('click',muatDashboard);
 $('#fGanti').addEventListener('submit',async(e)=>{
   e.preventDefault(); const f=e.target, m=$('#gMsg');
