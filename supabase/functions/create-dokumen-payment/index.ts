@@ -40,7 +40,10 @@ async function sesi(token: unknown) {
 const bersih = (v: unknown, max = 240) => String(v ?? '').trim().slice(0, max);
 function validasi(data: any, jenis: string) {
   for (const k of ['customer_name','trip_date','trip_time','fleet_name']) if (!bersih(data?.[k],120)) return `Kolom ${k} wajib diisi.`;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(data.trip_date))) return 'Tanggal perjalanan tidak valid.';
+  const tanggal = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(data.trip_date ?? ''));
+  if (!tanggal) return 'Tanggal perjalanan tidak valid.';
+  const t = new Date(Date.UTC(Number(tanggal[1]), Number(tanggal[2]) - 1, Number(tanggal[3])));
+  if (t.getUTCFullYear() !== Number(tanggal[1]) || t.getUTCMonth() !== Number(tanggal[2]) - 1 || t.getUTCDate() !== Number(tanggal[3])) return 'Tanggal perjalanan tidak valid.';
   if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(data.trip_time))) return 'Jam perjalanan tidak valid.';
   if (jenis === 'invoice') {
     const total = Number(data.total), paid = data.paid_amount == null ? 0 : Number(data.paid_amount);
