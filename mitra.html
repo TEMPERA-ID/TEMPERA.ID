@@ -865,7 +865,7 @@ async function buatDokumenManual(e){
   sibuk(f,true);pesan(m,'Menerbitkan…');
   const r=await api('dokumen-manual-mitra',{aksi:'buat',token:token.get(),jenis,data});sibuk(f,false);
   if(!r.ok){pesan(m,r.error||'Dokumen gagal diterbitkan.','err');return;}
-  pesan(m,'Dokumen berhasil diterbitkan.','ok');window.open(r.document.url,'_blank','noopener');await muatDokumenManual();
+  pesan(m,'Dokumen berhasil diterbitkan. Tautan tersedia pada daftar dokumen di bawah.','ok');f.reset();$('#dmJam').value='08:00';$('#dmPax').value='4';$('#dmInvoiceFields').hidden=false;await muatDokumenManual();
 }
 
 $('#dMuat').addEventListener('click',muatDashboard);
