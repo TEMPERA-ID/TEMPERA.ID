@@ -81,7 +81,7 @@ Deno.serve(async req => {
     const existing = await db(`manual_documents?select=id,jenis,nomor,token,status,data,revisi,dibuat_pada&kas_pending_id=eq.${e(paymentId)}&limit=1`);
     if (existing[0]) {
       const siteRows = await db('app_settings?select=key,value&key=eq.site_url');
-      const site = String(siteRows[0]?.value || 'https://tempera.id').replace(/\\/+$/, '');
+      const site = String(siteRows[0]?.value || 'https://tempera.id').replace(/\/+$/, '');
       const row = existing[0], halaman = row.jenis === 'invoice' ? 'invoice.html' : 'surat-jalan.html';
       return jawab({ ok: true, document: { ...row, url: `${site}/${halaman}?t=${row.token}` }, sudah_terbit: true });
     }
