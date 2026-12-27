@@ -36,12 +36,12 @@ async function sesi(token: unknown) {
   return drivers[0] && drivers[0].is_active !== false ? drivers[0] : null;
 }
 const bersih = (v: unknown, max = 240) => String(v ?? '').trim().slice(0, max);
-const tanggal = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? ''));
+const tanggal = (v: unknown) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v ?? '')); if (!m) return false; const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))); return d.getUTCFullYear() === Number(m[1]) && d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3]); };
 function validasi(data: any, jenis: string) {
   const wajib = ['customer_name','trip_date','trip_time','fleet_name'];
   for (const k of wajib) if (!bersih(data?.[k], 120)) return `Kolom ${k} wajib diisi.`;
   if (!tanggal(data.trip_date)) return 'Tanggal perjalanan tidak valid.';
-  if (!/^\d{2}:\d{2}$/.test(String(data.trip_time))) return 'Jam perjalanan tidak valid.';
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(data.trip_time))) return 'Jam perjalanan tidak valid.';
   if (jenis === 'invoice') {
     const total = Number(data.total);
     if (!Number.isSafeInteger(total) || total < 0) return 'Total invoice harus berupa angka rupiah yang valid.';
