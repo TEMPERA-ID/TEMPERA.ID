@@ -832,7 +832,8 @@ function renderDokumenManual(){
     <p class="note">Dokumen ini terpisah dari pesanan otomatis dan tidak mengubah pendapatan maupun komisi.</p>
     <form id="fDokumenManual">
       <label>Jenis dokumen<select id="dmJenis"><option value="invoice">Invoice</option><option value="surat_jalan">Surat jalan</option></select></label>
-      <label>Nama pelanggan<input id="dmNama" maxlength="120" required></label>
+      <label>Nama pemesan<input id="dmNama" maxlength="120" required></label>
+      <label>No. WhatsApp pemesan<input id="dmWa" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="08xxxxxxxxxx"></label>
       <label>Tanggal perjalanan<input id="dmTanggal" type="date" required></label>
       <label>Jam perjalanan<input id="dmJam" type="time" value="08:00" required></label>
       <label>Armada<input id="dmArmada" maxlength="100" placeholder="Avanza, Xpander, dll." required></label>
@@ -860,7 +861,7 @@ async function muatDokumenManual(){
 }
 async function buatDokumenManual(e){
   e.preventDefault();const f=e.target,m=$('#dmMsg'),jenis=$('#dmJenis').value;
-  const data={customer_name:$('#dmNama').value,trip_date:$('#dmTanggal').value,trip_time:$('#dmJam').value,fleet_name:$('#dmArmada').value,pax:Number($('#dmPax').value||1),pickup_note:$('#dmJemput').value,destinations:$('#dmTujuan').value};
+  const data={customer_name:$('#dmNama').value,customer_wa:$('#dmWa').value.trim(),trip_date:$('#dmTanggal').value,trip_time:$('#dmJam').value,fleet_name:$('#dmArmada').value,pax:Number($('#dmPax').value||1),pickup_note:$('#dmJemput').value,destinations:$('#dmTujuan').value};
   if(jenis==='invoice')Object.assign(data,{total:Number($('#dmTotal').value),payment_status:$('#dmBayar').value,paid_amount:Number($('#dmDibayar').value||0),payment_note:$('#dmCatatan').value});
   sibuk(f,true);pesan(m,'Menerbitkan…');
   const r=await api('dokumen-manual-mitra',{aksi:'buat',token:token.get(),jenis,data});sibuk(f,false);
