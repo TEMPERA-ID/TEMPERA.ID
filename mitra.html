@@ -260,6 +260,7 @@ table.mini thead th{border-top:0;font-size:12px;color:var(--muted)}
   </div>
 </div>
 <input type="file" id="fotoFile" accept="image/*" capture="environment" hidden>
+<script src="https://app.midtrans.com/snap/snap.js" data-client-key="Mid-client-In1jdxtwYWLalUfq"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 const SB_URL='https://wjmotidelqgcyyujacud.supabase.co';
@@ -829,7 +830,7 @@ function renderDokumenManual(){
   </article>`).join('');
   root.innerHTML=`<div class="card">
     <h2>Buat dokumen manual</h2>
-    <p class="note">Dokumen ini terpisah dari pesanan otomatis dan tidak mengubah pendapatan maupun komisi.</p>
+    <p class="note">Setiap penerbitan invoice atau surat jalan dikenai donasi wajib Rp10.000 untuk kas komunitas TEMPERA. Dokumen baru diterbitkan setelah pembayaran QRIS terkonfirmasi. Donasi dicatat terpisah dari iuran dan pendapatan usaha.</p>
     <form id="fDokumenManual">
       <label>Jenis dokumen<select id="dmJenis"><option value="invoice">Invoice</option><option value="surat_jalan">Surat jalan</option></select></label>
       <label>Nama pemesan<input id="dmNama" maxlength="120" required></label>
@@ -846,7 +847,7 @@ function renderDokumenManual(){
         <label>Jumlah sudah dibayar (Rp)<input id="dmDibayar" type="number" min="0" step="1" value="0"></label>
         <label>Catatan pembayaran<input id="dmCatatan" maxlength="200"></label>
       </div>
-      <button class="btn full" type="submit">Terbitkan dokumen</button><div class="msg" id="dmMsg" role="alert"></div>
+      <button class="btn full" type="submit">Bayar donasi Rp10.000 &amp; terbitkan</button><div class="msg" id="dmMsg" role="alert"></div>
     </form>
   </div><h2>Dokumen yang pernah diterbitkan</h2>${kartu||'<div class="card empty">Belum ada dokumen manual.</div>'}`;
   $('#dmJenis').addEventListener('change',()=>{$('#dmInvoiceFields').hidden=$('#dmJenis').value!=='invoice';});
@@ -863,10 +864,26 @@ async function buatDokumenManual(e){
   e.preventDefault();const f=e.target,m=$('#dmMsg'),jenis=$('#dmJenis').value;
   const data={customer_name:$('#dmNama').value,customer_wa:$('#dmWa').value.trim(),trip_date:$('#dmTanggal').value,trip_time:$('#dmJam').value,fleet_name:$('#dmArmada').value,pax:Number($('#dmPax').value||1),pickup_note:$('#dmJemput').value,destinations:$('#dmTujuan').value};
   if(jenis==='invoice')Object.assign(data,{total:Number($('#dmTotal').value),payment_status:$('#dmBayar').value,paid_amount:Number($('#dmDibayar').value||0),payment_note:$('#dmCatatan').value});
-  sibuk(f,true);pesan(m,'Menerbitkan…');
-  const r=await api('dokumen-manual-mitra',{aksi:'buat',token:token.get(),jenis,data});sibuk(f,false);
-  if(!r.ok){pesan(m,r.error||'Dokumen gagal diterbitkan.','err');return;}
-  pesan(m,'Dokumen berhasil diterbitkan. Tautan tersedia pada daftar dokumen di bawah.','ok');f.reset();$('#dmJam').value='08:00';$('#dmPax').value='4';$('#dmInvoiceFields').hidden=false;await muatDokumenManual();
+  if(typeof snap==='undefined'){pesan(m,'Modul pembayaran belum termuat. Periksa koneksi lalu muat ulang.','err');return;}
+  sibuk(f,true);pesan(m,'Menyiapkan pembayaran donasi Rp10.000…');
+  const bayar=await api('create-dokumen-payment',{token:token.get(),jenis,data});
+  if(!bayar.ok){sibuk(f,false);pesan(m,bayar.error||'Gagal menyiapkan pembayaran.','err');return;}
+  let diproses=false;
+  const cek=async()=>{
+    if(diproses)return;diproses=true;pesan(m,'Memeriksa konfirmasi pembayaran…');
+    for(let i=0;i<6;i++){
+      const c=await api('confirm-kas-payment',{order_id:bayar.order_id});
+      if(c.ok&&c.state==='selesai'){
+        const terbit=await api('dokumen-manual-mitra',{aksi:'buat',token:token.get(),kas_pending_id:bayar.kas_pending_id});
+        if(terbit.ok){sibuk(f,false);pesan(m,'Donasi tercatat. Dokumen berhasil diterbitkan.','ok');f.reset();$('#dmJam').value='08:00';$('#dmPax').value='4';$('#dmInvoiceFields').hidden=false;await muatDokumenManual();return;}
+        sibuk(f,false);pesan(m,terbit.error||'Pembayaran diterima, tetapi dokumen belum terbit. Hubungi admin.','err');return;
+      }
+      if(c.ok&&c.state==='gagal'){sibuk(f,false);pesan(m,c.pesan||'Pembayaran tidak berhasil.','err');return;}
+      if(i<5)await new Promise(resolve=>setTimeout(resolve,3000));
+    }
+    sibuk(f,false);pesan(m,'Pembayaran belum terkonfirmasi. Jangan membayar ulang dulu; webhook tetap memproses pembayaran.','err');
+  };
+  snap.pay(bayar.snap_token,{onSuccess:cek,onPending:()=>{pesan(m,'Pembayaran sedang diproses.');setTimeout(cek,2500);},onError:()=>{sibuk(f,false);pesan(m,'Pembayaran gagal. Silakan coba lagi.','err');},onClose:()=>{pesan(m,'Memeriksa status pembayaran…');setTimeout(cek,1000);}});
 }
 
 $('#dMuat').addEventListener('click',muatDashboard);
