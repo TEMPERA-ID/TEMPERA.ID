@@ -93,6 +93,7 @@ const METODE = { manual:'Transfer / tunai', qris:'QRIS', bank_transfer:'Transfer
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rp = (v) => 'Rp ' + Number(v || 0).toLocaleString('id-ID');
+function samarkanWa(v) { const n=String(v||'').replace(/\D/g,''); if(!n) return '-'; if(n.length<=6) return n.slice(0,2)+'•••'; return n.slice(0,4)+'•'.repeat(Math.max(3,n.length-7))+n.slice(-3); }
 
 function tglPanjang(s) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ''));
@@ -216,7 +217,7 @@ function buildInvoice(d) {
       <div class="box">
         <h3>Ditagihkan kepada</h3>
         <p class="strong">${esc(inv.customer_name)}</p>
-        <p>WhatsApp ${esc(inv.customer_wa)}</p>
+        <p>WhatsApp ${esc(samarkanWa(inv.customer_wa))}</p>
       </div>
       <div class="box">
         <h3>Detail pembayaran</h3>
