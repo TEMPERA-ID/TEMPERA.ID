@@ -14,6 +14,12 @@ Deno.serve(async req=>{
   if(!/^[a-f0-9]{32}$/.test(t))return out({ok:false,error:'Token dokumen tidak valid.'},400);
   const rows=await db(`manual_documents?select=jenis,nomor,token,status,data,revisi,dibuat_pada,driver_slug&token=eq.${t}&limit=1`);
   const d=rows[0];if(!d)return out({ok:false,error:'Dokumen tidak ditemukan.'},404);
+  if(u.searchParams.get('mode')==='verify'){
+   if(d.jenis!=='surat_jalan')return out({ok:false,error:'Token bukan surat jalan.'},400);
+   const x=d.data||{},active=d.status==='aktif';
+   const state=!active?'dibatalkan':String(x.trip_date||'')<today()?'lewat':'sah';
+   return out({ok:true,state,verification:{number:d.nomor,trip_date:x.trip_date,trip_time:x.trip_time,customer_name:x.customer_name,fleet_name:x.fleet_name,driver_name:x.driver_name,plate:x.plate}});
+  }
   const [settings,drivers]=await Promise.all([
    db('app_settings?select=key,value&key=in.(company_name,company_tagline,company_address,company_contact,company_logo_url,site_url,invoice_footer,sj_signer_name,sj_signer_title,sj_stamp_url,sj_note)'),
    db(`drivers?select=is_active&slug=eq.${encodeURIComponent(d.driver_slug)}&limit=1`)
