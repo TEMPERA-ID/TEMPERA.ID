@@ -397,7 +397,11 @@ async function load() {
     const r = await fetch(`${SB_URL}/functions/v1/get-surat-jalan?t=${encodeURIComponent(t)}`, {
       headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
     });
-    const d = await r.json();
+    let d = await r.json();
+    if (!d.ok && r.status === 404) {
+      const mr = await fetch(`${SB_URL}/functions/v1/get-dokumen-manual?t=${encodeURIComponent(t)}`, { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } });
+      const md = await mr.json(); if (md.ok) d = md;
+    }
     if (!d.ok) {
       root.innerHTML = `<div class="state-page err">${esc(d.error || 'Surat jalan tidak dapat dibuka.')}</div>`;
       return;

@@ -187,7 +187,8 @@ function buildInvoice(d) {
   }
   if (Number(inv.cross_cost) > 0) rows.push(`<tr><td>Biaya lintas wilayah</td><td class="num">${rp(inv.cross_cost)}</td></tr>`);
   if (Number(inv.discount) > 0) rows.push(`<tr><td class="disc">Diskon</td><td class="num disc">- ${rp(inv.discount)}</td></tr>`);
-  rows.push(`<tr class="total"><td>${dpMenunggu ? 'Total tagihan' : 'Total dibayar'}</td><td class="num">${rp(inv.total)}</td></tr>`);
+  rows.push(`<tr class="total"><td>${inv.manual ? 'Total invoice' : dpMenunggu ? 'Total tagihan' : 'Total dibayar'}</td><td class="num">${rp(inv.total)}</td></tr>
+  ${inv.manual ? `<tr><td>Sudah dibayar (dicatat manual)</td><td class="num">${rp(inv.paid_amount)}</td></tr><tr><td>Sisa menurut catatan</td><td class="num">${rp(inv.sisa_tunai)}</td></tr>` : ''}`);
 
   return `
   <div id="invoice">
@@ -199,7 +200,7 @@ function buildInvoice(d) {
       <div class="inv-title">
         <h1>INVOICE</h1>
         <div class="inv-no">${esc(inv.invoice_no || '-')}</div>
-        <span class="badge${dpMenunggu ? ' dp' : ''}">${dpMenunggu ? 'DP DITERIMA' : 'LUNAS'}</span>
+        <span class="badge${dpMenunggu ? ' dp' : ''}">${inv.manual ? 'DOKUMEN MANUAL' : dpMenunggu ? 'DP DITERIMA' : 'LUNAS'}</span>
       </div>
     </div>
     ${dpMenunggu && adaAngkaDP ? `<div class="dp-note">
@@ -220,7 +221,8 @@ function buildInvoice(d) {
       <div class="box">
         <h3>Detail pembayaran</h3>
         <p>Order: ${esc(inv.order_id)}</p>
-        <p>${isDP ? 'DP dibayar' : 'Dibayar'}: ${esc(waktuBayar(inv.paid_at))}</p>
+        <p>${inv.manual ? 'Status pembayaran: ' + esc(({belum_dicatat:'Belum dicatat',dp_dicatat:'DP dicatat',lunas_dicatat:'Lunas dicatat'})[inv.payment_status] || 'Belum dicatat') : (isDP ? 'DP dibayar' : 'Dibayar') + ': ' + esc(waktuBayar(inv.paid_at))}</p>
+        ${inv.manual && inv.payment_note ? `<p>Catatan: ${esc(inv.payment_note)}</p>` : ''}
         <p>Metode: ${esc(METODE[inv.payment_type] || (inv.payment_type ? String(inv.payment_type).toUpperCase() : '-'))}</p>
       </div>
     </div>
@@ -258,7 +260,11 @@ async function load() {
     const r = await fetch(`${SB_URL}/functions/v1/get-invoice?t=${encodeURIComponent(t)}`, {
       headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
     });
-    const d = await r.json();
+    let d = await r.json();
+    if (!d.ok && r.status === 404) {
+      const mr = await fetch(`${SB_URL}/functions/v1/get-dokumen-manual?t=${encodeURIComponent(t)}`, { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } });
+      const md = await mr.json(); if (md.ok) d = md;
+    }
     if (!d.ok) {
       root.innerHTML = `<div class="state err">${esc(d.error || 'Invoice tidak dapat dibuka.')}</div>`;
       return;
