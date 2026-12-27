@@ -1,5 +1,11 @@
 -- Donasi wajib sebelum penerbitan invoice / surat jalan manual.
 alter table public.kas_pending
+  drop constraint if exists kas_pending_tujuan_check;
+
+alter table public.kas_pending
+  add constraint kas_pending_tujuan_check check (tujuan in ('kas','khusus','dokumen'));
+
+alter table public.kas_pending
   add column if not exists dokumen_jenis text,
   add column if not exists dokumen_data jsonb,
   add column if not exists manual_document_id bigint;
