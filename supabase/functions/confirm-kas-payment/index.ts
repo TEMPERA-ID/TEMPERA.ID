@@ -151,8 +151,8 @@ async function kirimTandaTerima(pending, mt) {
   }
   const label = pending.tujuan === 'dokumen' ? 'Donasi pembuatan dokumen' : (pending.tujuan === 'pinjaman' ? 'Cicilan pinjaman' : (pending.tujuan === 'khusus' ? 'Iuran khusus' : 'Setoran kas'));
   const pesanGrup = pending.tujuan === 'dokumen'
-    ? `📄 *Donasi dokumen diterima*\\n\\nNama Mitra: *${nama}*${d.driver_code ? ` ( ${d.driver_code} )` : ''}\\nJenis dokumen: *${pending.dokumen_jenis === 'invoice' ? 'Invoice' : 'Surat jalan'}*\\nJumlah: *${rp(pending.jumlah)}*\\nMetode: ${metode}\\n\\n_Tempera · Teman Perjalanan_`
-    : `💰 *${label} diterima*\\n\\nNama: *${nama}*${d.driver_code ? ` ( ${d.driver_code} )` : ''}\\nJumlah: *${rp(pending.jumlah)}*\\nMetode: ${metode}\\n${ringkas.replaceAll('*', '')}\\n\\n_Tempera · Teman Perjalanan_`;
+    ? `📄 *Donasi dokumen diterima*\n\nNama Mitra: *${nama}*${d.driver_code ? ` ( ${d.driver_code} )` : ''}\nJenis dokumen: *${pending.dokumen_jenis === 'invoice' ? 'Invoice' : 'Surat jalan'}*\nJumlah: *${rp(pending.jumlah)}*\nMetode: ${metode}\n\n_Tempera · Teman Perjalanan_`
+    : `💰 *${label} diterima*\n\nNama: *${nama}*${d.driver_code ? ` ( ${d.driver_code} )` : ''}\nJumlah: *${rp(pending.jumlah)}*\nMetode: ${metode}\n${ringkas.replaceAll('*', '')}\n\n_Tempera · Teman Perjalanan_`;
   const grupRes = await sendWA(FONNTE_GROUP_TEMPERA, pesanGrup);
   try {
     await db('wa_log', { method: 'POST', prefer: 'return=minimal', body: JSON.stringify({
