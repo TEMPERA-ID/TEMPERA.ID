@@ -47,7 +47,7 @@ function validasi(data: any, jenis: string) {
     if (!Number.isSafeInteger(total) || total < 0) return 'Total invoice harus berupa angka rupiah yang valid.';
     const statusBayar = ['belum_dicatat','dp_dicatat','lunas_dicatat'];
     if (!statusBayar.includes(data.payment_status || 'belum_dicatat')) return 'Status pembayaran tidak valid.';
-    if ((data.paid_amount != null) && (!Number.isSafeInteger(Number(data.paid_amount)) || Number(data.paid_amount) < 0 || Number(data.paid_amount) > total)) return 'Nominal pembayaran tidak valid.';
+    const paid = data.paid_amount == null ? 0 : Number(data.paid_amount);\n    if (!Number.isSafeInteger(paid) || paid < 0 || paid > total) return 'Nominal pembayaran tidak valid.';\n    const status = data.payment_status || 'belum_dicatat';\n    if (status === 'belum_dicatat' && paid !== 0) return 'Pembayaran harus Rp0 jika status belum dicatat.';\n    if (status === 'dp_dicatat' && !(paid > 0 && paid < total)) return 'DP harus lebih dari Rp0 dan kurang dari total invoice.';\n    if (status === 'lunas_dicatat' && paid !== total) return 'Nominal dibayar harus sama dengan total jika status lunas.';
   }
   return null;
 }
@@ -92,7 +92,7 @@ Deno.serve(async req => {
       aman.paid_amount = data.paid_amount == null ? 0 : Number(data.paid_amount);
       aman.payment_note = bersih(data.payment_note, 200);
     }
-    const token = crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '').slice(0, 0);
+    const token = crypto.randomUUID().replaceAll('-', '');
     const created = await db('manual_documents?select=id,jenis,nomor,token,status,data,revisi,dibuat_pada', {
       method: 'POST', headers: { Prefer: 'return=representation' },
       body: JSON.stringify({ jenis, token, driver_slug: driver.slug, data: aman }),
