@@ -67,7 +67,7 @@ Deno.serve(async req => {
     if (aksi === 'daftar') {
       const rows = await db(`manual_documents?select=id,jenis,nomor,token,status,data,revisi,dibuat_pada&driver_slug=eq.${e(driver.slug)}&order=dibuat_pada.desc&limit=100`);
       const siteRows = await db('app_settings?select=key,value&key=eq.site_url');
-      const site = String(siteRows[0]?.value || 'https://tempera.id').replace(/\\/+$/, '');
+      const site = String(siteRows[0]?.value || 'https://tempera.id').replace(/\/+$/, '');
       return jawab({ ok: true, documents: rows.map(row => ({ ...row, url: `${site}/${row.jenis === 'invoice' ? 'invoice.html' : 'surat-jalan.html'}?t=${row.token}` })) });
     }
     if (aksi !== 'buat') return jawab({ ok: false, error: 'Aksi tidak dikenal.' }, 400);
