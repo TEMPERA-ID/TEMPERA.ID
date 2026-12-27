@@ -30,7 +30,7 @@ Deno.serve(async req=>{
   const x=d.data||{},active=d.status==='aktif';
   if(d.jenis==='invoice'){
    const paid=Number(x.paid_amount||0),total=Number(x.total||0);
-   return out({ok:true,invoice:{invoice_no:d.nomor,order_id:d.nomor,status:'manual',manual:true,payment_status:x.payment_status||'belum_dicatat',customer_name:x.customer_name,customer_wa:'',fleet_name:x.fleet_name,trip_date:x.trip_date,trip_time:x.trip_time,pax:x.pax,pickup_note:x.pickup_note,destinations:{custom:x.destinations?[x.destinations]:[]},base_price:total,cross_cost:0,discount:0,total,paid_at:null,payment_type:'manual',payment_mode:'lunas',dp_amount:null,dp_percent_applied:null,sisa_tunai:Math.max(0,total-paid),dp_paid_at:null,product_type:'rental',rincian:null,paid_amount:paid,payment_note:x.payment_note},company:{...company,footer:s.invoice_footer||''}});
+   return out({ok:true,invoice:{invoice_no:d.nomor,order_id:d.nomor,status:'manual',manual:true,payment_status:x.payment_status||'belum_dicatat',customer_name:x.customer_name,customer_wa:x.customer_wa||'',fleet_name:x.fleet_name,trip_date:x.trip_date,trip_time:x.trip_time,pax:x.pax,pickup_note:x.pickup_note,destinations:{custom:x.destinations?[x.destinations]:[]},base_price:total,cross_cost:0,discount:0,total,paid_at:null,payment_type:'manual',payment_mode:'lunas',dp_amount:null,dp_percent_applied:null,sisa_tunai:Math.max(0,total-paid),dp_paid_at:null,product_type:'rental',rincian:null,paid_amount:paid,payment_note:x.payment_note},company:{...company,footer:s.invoice_footer||''}});
   }
   const rev=Number(d.revisi||1),code=(await hmacHex(d.token,`${d.nomor}.${rev}`)).slice(0,16);
   const state=!active?'dibatalkan':String(x.trip_date||'')<today()?'lewat':'sah';
