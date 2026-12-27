@@ -159,7 +159,7 @@ async function kirimTandaTerima(pending, mt) {
       order_id: pending.order_id, recipient: 'group', target: FONNTE_GROUP_TEMPERA, template: 'kas_pembayaran_grup',
       ok: grupRes.ok, reason: grupRes.reason, message: grupRes.ok ? null : pesanGrup }) });
   } catch (_e) { /* */ }
-  await tg(`💰 ${pending.tujuan === 'pinjaman' ? 'Cicilan pinjaman' : (pending.tujuan === 'khusus' ? 'Iuran khusus' : 'Setoran kas')} masuk\n${nama}${d.driver_code ? ' (' + d.driver_code + ')' : ''}: ${rp(pending.jumlah)} via ${metode}\n${ringkas.replace(/\*/g, '')}${res.ok ? '' : `\n⚠️ WA tanda terima ke driver GAGAL (${res.reason})`}`);
+  await tg(`${pending.tujuan === 'dokumen' ? '📄 Donasi pembuatan dokumen' : '💰 ' + label} masuk\n${nama}${d.driver_code ? ' (' + d.driver_code + ')' : ''}: ${rp(pending.jumlah)} via ${metode}\n${ringkas.replace(/\*/g, '')}${res.ok ? '' : `\n⚠️ WA tanda terima ke driver GAGAL (${res.reason})`}`);
 }
 
 Deno.serve(async (req) => {
