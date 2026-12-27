@@ -151,8 +151,8 @@ async function kirimTandaTerima(pending, mt) {
   }
   const label = pending.tujuan === 'dokumen' ? 'Donasi pembuatan dokumen' : (pending.tujuan === 'pinjaman' ? 'Cicilan pinjaman' : (pending.tujuan === 'khusus' ? 'Iuran khusus' : 'Setoran kas'));
   const pesanGrup = pending.tujuan === 'dokumen'
-    ? `📄 *Donasi dokumen diterima*\\n\\nNama Mitra: *${nama}*${d.driver_code ? ` ( ${d.driver_code} )` : ''}\\nJenis dokumen: *${pending.dokumen_jenis === 'invoice' ? 'Invoice' : 'Surat jalan'}*\\nJumlah: *${rp(pending.jumlah)}*\\nMetode: ${metode}\\n\\n_Tempera · Teman Perjalanan_`
-    : `💰 *${label} diterima*\\n\\nNama: *${nama}*${d.driver_code ? ` ( ${d.driver_code} )` : ''}\\nJumlah: *${rp(pending.jumlah)}*\\nMetode: ${metode}\\n${ringkas.replaceAll('*', '')}\\n\\n_Tempera · Teman Perjalanan_`;
+    ? `📄 *Donasi dokumen diterima*\n\nNama Mitra: *${nama}*${d.driver_code ? ` ( ${d.driver_code} )` : ''}\nJenis dokumen: *${pending.dokumen_jenis === 'invoice' ? 'Invoice' : 'Surat jalan'}*\nJumlah: *${rp(pending.jumlah)}*\nMetode: ${metode}\n\n_Tempera · Teman Perjalanan_`
+    : `💰 *${label} diterima*\n\nNama: *${nama}*${d.driver_code ? ` ( ${d.driver_code} )` : ''}\nJumlah: *${rp(pending.jumlah)}*\nMetode: ${metode}\n${ringkas.replaceAll('*', '')}\n\n_Tempera · Teman Perjalanan_`;
   const grupRes = await sendWA(FONNTE_GROUP_TEMPERA, pesanGrup);
   try {
     await db('wa_log', { method: 'POST', prefer: 'return=minimal', body: JSON.stringify({
@@ -196,8 +196,9 @@ Deno.serve(async (req) => {
         console.error('confirm-kas-payment: jumlah tidak cocok', orderId, mt.gross_amount, harus);
         return out({ ok: false, error: 'Jumlah pembayaran tidak cocok. Hubungi admin.' }, 409);
       }
+      let hasilCicilan = null;
       if (pending.tujuan === 'pinjaman') {
-        const hasilCicilan = await db('rpc/midtrans_bayar_pinjaman', {
+        hasilCicilan = await db('rpc/midtrans_bayar_pinjaman', {
           method:'POST',
           prefer:'return=representation',
           body:JSON.stringify({p_kas_pending_id:pending.id,p_pinjaman_id:pending.pinjaman_id,p_jumlah:pending.jumlah,p_order_id:orderId})
@@ -254,7 +255,7 @@ Deno.serve(async (req) => {
         if (er && typeof er.waitUntil === 'function') er.waitUntil(kerja); else await kerja;
       }
       return out({ ok: true, state: 'selesai', jumlah: pending.jumlah, tujuan: pending.tujuan || 'kas',
-        pesan: pending.tujuan === 'pinjaman' ? 'Cicilan pinjaman berhasil dicatat. Terima kasih!' : (pending.tujuan === 'khusus' ? 'Pembayaran iuran berhasil dicatat. Terima kasih!' : 'Setoran berhasil dicatat. Terima kasih!') });
+        pesan: pending.tujuan === 'dokumen' ? 'Donasi dokumen berhasil dicatat. Silakan terbitkan dokumen dari dashboard Mitra.' : (pending.tujuan === 'pinjaman' ? 'Cicilan pinjaman berhasil dicatat. Terima kasih!' : (pending.tujuan === 'khusus' ? 'Pembayaran iuran berhasil dicatat. Terima kasih!' : 'Setoran berhasil dicatat. Terima kasih!')) });
     }
 
     if (gagalPermanen) {
