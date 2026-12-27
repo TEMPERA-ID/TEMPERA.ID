@@ -71,9 +71,23 @@ Deno.serve(async req => {
       return jawab({ ok: true, documents: rows.map(row => ({ ...row, url: `${site}/${row.jenis === 'invoice' ? 'invoice.html' : 'surat-jalan.html'}?t=${row.token}` })) });
     }
     if (aksi !== 'buat') return jawab({ ok: false, error: 'Aksi tidak dikenal.' }, 400);
-    const jenis = body.jenis;
-    if (!['invoice','surat_jalan'].includes(jenis)) return jawab({ ok: false, error: 'Jenis dokumen tidak valid.' }, 400);
-    const data = body.data && typeof body.data === 'object' && !Array.isArray(body.data) ? body.data : {};
+    const paymentId = String(body.kas_pending_id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(paymentId)) return jawab({ ok: false, error: 'Pembayaran donasi wajib diselesaikan sebelum dokumen diterbitkan.' }, 402);
+    const pendingRows = await db(`kas_pending?select=id,driver_slug,jumlah,status,tujuan,dokumen_jenis,dokumen_data,manual_document_id&id=eq.${e(paymentId)}&limit=1`);
+    const pending = pendingRows[0];
+    if (!pending || pending.driver_slug !== driver.slug || pending.tujuan !== 'dokumen' || Number(pending.jumlah) !== 10000)
+      return jawab({ ok: false, error: 'Pembayaran donasi tidak ditemukan atau tidak sesuai.' }, 403);
+    if (pending.status !== 'selesai') return jawab({ ok: false, error: 'Pembayaran donasi belum terkonfirmasi. Dokumen belum dapat diterbitkan.' }, 402);
+    const existing = await db(`manual_documents?select=id,jenis,nomor,token,status,data,revisi,dibuat_pada&kas_pending_id=eq.${e(paymentId)}&limit=1`);
+    if (existing[0]) {
+      const siteRows = await db('app_settings?select=key,value&key=eq.site_url');
+      const site = String(siteRows[0]?.value || 'https://tempera.id').replace(/\\/+$/, '');
+      const row = existing[0], halaman = row.jenis === 'invoice' ? 'invoice.html' : 'surat-jalan.html';
+      return jawab({ ok: true, document: { ...row, url: `${site}/${halaman}?t=${row.token}` }, sudah_terbit: true });
+    }
+    const jenis = pending.dokumen_jenis;
+    if (!['invoice','surat_jalan'].includes(jenis)) return jawab({ ok: false, error: 'Jenis dokumen pada pembayaran tidak valid.' }, 400);
+    const data = pending.dokumen_data && typeof pending.dokumen_data === 'object' && !Array.isArray(pending.dokumen_data) ? pending.dokumen_data : {};
     const err = validasi(data, jenis);
     if (err) return jawab({ ok: false, error: err }, 400);
     const aman: Record<string, unknown> = {
@@ -101,7 +115,7 @@ Deno.serve(async req => {
     const token = crypto.randomUUID().replaceAll('-', '');
     const created = await db('manual_documents?select=id,jenis,nomor,token,status,data,revisi,dibuat_pada', {
       method: 'POST', headers: { Prefer: 'return=representation' },
-      body: JSON.stringify({ jenis, token, driver_slug: driver.slug, data: aman }),
+      body: JSON.stringify({ jenis, token, driver_slug: driver.slug, data: aman, kas_pending_id: paymentId }),
     });
     const row = created[0];
     const tahun = new Date().toLocaleString('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric' });
