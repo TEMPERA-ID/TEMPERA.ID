@@ -74,13 +74,13 @@ Deno.serve(async req => {
       payment_status:d.payment_status||'belum_dicatat',paid_amount:d.paid_amount==null?0:Number(d.paid_amount),
       payment_note:bersih(d.payment_note,200),
     });
+    const serverKey = Deno.env.get('MIDTRANS_SERVER_KEY');
+    if (!serverKey) throw new Error('MIDTRANS_SERVER_KEY belum diatur');
     const orderId = `KAS-DOKUMEN-${driver.slug}-${Date.now()}${Math.floor(Math.random()*900+100)}`.slice(0,80);
     const pending = await db('kas_pending',{
       method:'POST',
       body:JSON.stringify({order_id:orderId,driver_slug:driver.slug,jumlah:10000,status:'pending',tujuan:'dokumen',biaya_layanan:0,dokumen_jenis:jenis,dokumen_data:data}),
     });
-    const serverKey = Deno.env.get('MIDTRANS_SERVER_KEY');
-    if (!serverKey) throw new Error('MIDTRANS_SERVER_KEY belum diatur');
     const prod = String(Deno.env.get('MIDTRANS_IS_PRODUCTION')||'false') === 'true';
     const url = prod ? 'https://app.midtrans.com/snap/v1/transactions' : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
     const r = await fetch(url,{
@@ -91,7 +91,10 @@ Deno.serve(async req => {
       signal:AbortSignal.timeout(15000),
     });
     const snap = await r.json().catch(()=>null);
-    if (!r.ok || !snap?.token) throw new Error('Midtrans gagal membuat transaksi');
+    if (!r.ok || !snap?.token) {
+      await db(`kas_pending?id=eq.${pending[0].id}`, {method:'PATCH',body:JSON.stringify({status:'gagal'})});
+      throw new Error('Midtrans gagal membuat transaksi');
+    }
     await db(`kas_pending?id=eq.${pending[0].id}`,{method:'PATCH',body:JSON.stringify({snap_token:snap.token})});
     return jawab({ok:true,order_id:orderId,kas_pending_id:pending[0].id,snap_token:snap.token,jumlah:10000,driver_name:driver.name});
   } catch(err) {
