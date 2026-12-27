@@ -93,7 +93,7 @@ Deno.serve(async req => {
     const snap = await r.json().catch(()=>null);
     if (!r.ok || !snap?.token) throw new Error('Midtrans gagal membuat transaksi');
     await db(`kas_pending?id=eq.${pending[0].id}`,{method:'PATCH',body:JSON.stringify({snap_token:snap.token})});
-    return jawab({ok:true,order_id:orderId,snap_token:snap.token,jumlah:10000,driver_name:driver.name});
+    return jawab({ok:true,order_id:orderId,kas_pending_id:pending[0].id,snap_token:snap.token,jumlah:10000,driver_name:driver.name});
   } catch(err) {
     console.error('create-dokumen-payment',err);
     return jawab({ok:false,error:'Gagal menyiapkan pembayaran donasi. Coba lagi.'},500);
