@@ -4,7 +4,7 @@
   "short_name": "Mitra",
   "description": "Dashboard mitra pengemudi TEMPERA.",
   "start_url": "https://tempera.id/mitra.html?source=pwa",
-  "scope": "https://tempera.id/",
+  "scope": "https://tempera.id/mitra.html",
   "display": "standalone",
   "display_override": [
     "standalone",
