@@ -199,8 +199,15 @@ function openKasForm() {
     if (!jumlah || jumlah <= 0) { toast('Jumlah harus lebih dari 0', true); return; }
     if (jenis === 'setoran_driver' && !driver_slug) { toast('Pilih drivernya', true); return; }
     if (jenis === 'pengeluaran') jumlah = -Math.abs(jumlah);
-    const r = await sb.from('kas_transaksi').insert({ jenis, tanggal, jumlah, keterangan: keterangan || null, driver_slug });
+    const r = await sb.from('kas_transaksi').insert({ jenis, tanggal, jumlah, keterangan: keterangan || null, driver_slug }).select('id').single();
     if (r.error) { toast(r.error.message, true); return; }
-    toast('Tersimpan'); closeModal(); nav('kas');
+    closeModal(); nav('kas');
+    const notif = await sb.functions.invoke('kas-transaksi-notif', { body: { transaction_id: r.data.id } });
+    if (notif.error || notif.data?.ok !== true) {
+      toast('Transaksi tersimpan, tetapi notifikasi grup gagal dikirim. Coba kirim ulang dari admin.', true);
+      console.error('notifikasi kas gagal', notif.error || notif.data);
+      return;
+    }
+    toast('Transaksi tersimpan dan notifikasi grup terkirim');
   });
 }
