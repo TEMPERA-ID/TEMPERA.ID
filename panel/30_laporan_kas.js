@@ -122,7 +122,7 @@ VIEWS.kas = async function () {
     }).join('');
     $('#kasRingkasan').innerHTML = `<div class="tablewrap"><table style="min-width:${680 + judulKhusus.length * 125}px">
       <thead><tr><th>Bulan</th><th class="num">Iuran kas</th>${kolomKhusus}<th class="num">Komisi admin untuk kas</th><th class="num">Pemasukan lain</th><th>Rincian pengeluaran</th><th class="num">Total keluar</th><th class="num">Surplus / defisit</th><th class="num">Saldo akhir</th></tr></thead>
-      <tbody>${rows || `<tr><td colspan="${7 + judulKhusus.length}" class="empty">Belum ada pemasukan atau pengeluaran.</td></tr>`}</tbody></table></div>
+      <tbody>${rows || `<tr><td colspan="${8 + judulKhusus.length}" class="empty">Belum ada pemasukan atau pengeluaran.</td></tr>`}</tbody></table></div>
       <div class="bar" style="justify-content:space-between;align-items:center;margin-top:10px">
         <span class="small">Menampilkan ${tampil.length ? tampil.length + ' bulan' : '0 bulan'} dari ${bulanFilter.length} bulan terpilih · Halaman ${halaman + 1} dari ${jumlahHalaman}</span>
         <div class="mbtns"><button class="btn ghost sm" type="button" id="kasLebihBaru" ${halaman === 0 ? 'disabled' : ''}>Lebih baru</button>
