@@ -58,22 +58,26 @@ VIEWS.kas = async function () {
   const judulPerId = new Map(khusus.map((x) => [String(x.id), x.judul || 'Iuran khusus tanpa judul']));
   const judulKhusus = [...new Set(khusus.map((x) => x.judul || 'Iuran khusus tanpa judul'))];
   const idKasPending = new Set(transaksi.filter((x) => x.kas_pending_id).map((x) => String(x.kas_pending_id)));
-  let saldo = 0;
-  KAS_ROWS = transaksi.map((r) => { saldo += Number(r.jumlah) || 0; return { ...r, saldoSaat: saldo }; }).reverse();
+  // Pembayaran iuran khusus yang sudah dibukukan lewat kas_transaksi tidak dihitung dua kali.
+  const bayarKhususUnik = bayarKhusus.filter((r) => !r.kas_pending_id || !idKasPending.has(String(r.kas_pending_id)));
+  let saldoBuku = 0;
+  KAS_ROWS = transaksi.map((r) => { saldoBuku += Number(r.jumlah) || 0; return { ...r, saldoSaat: saldoBuku }; }).reverse();
   const totalMasuk = transaksi.filter((r) => Number(r.jumlah) > 0).reduce((a, r) => a + Number(r.jumlah), 0)
-    + bayarKhusus.filter((r) => !r.kas_pending_id || !idKasPending.has(String(r.kas_pending_id))).reduce((a, r) => a + Number(r.jumlah || 0), 0);
+    + bayarKhususUnik.reduce((a, r) => a + Number(r.jumlah || 0), 0);
+  const saldo = saldoBuku + bayarKhususUnik.reduce((a, r) => a + Number(r.jumlah || 0), 0);
   const totalKeluar = transaksi.filter((r) => Number(r.jumlah) < 0).reduce((a, r) => a + Number(r.jumlah), 0);
   const perBulan = new Map();
   const ambil = (tanggal) => {
     const m = String(tanggal || '').slice(0, 7);
     if (!/^\d{4}-\d{2}$/.test(m)) return null;
-    if (!perBulan.has(m)) perBulan.set(m, { kas: 0, lain: 0, khusus: {}, keluar: 0, rincianKeluar: {} });
+    if (!perBulan.has(m)) perBulan.set(m, { kas: 0, khusus: {}, komisi: 0, lain: 0, keluar: 0, rincianKeluar: {} });
     return perBulan.get(m);
   };
   transaksi.forEach((r) => {
     const x = ambil(r.tanggal); if (!x) return;
     const n = Number(r.jumlah) || 0;
     if (n > 0 && r.jenis === 'setoran_driver') x.kas += n;
+    else if (n > 0 && r.jenis === 'komisi_admin') x.komisi += n;
     else if (n > 0) x.lain += n;
     else if (n < 0) {
       const v = Math.abs(n); x.keluar += v;
@@ -81,8 +85,7 @@ VIEWS.kas = async function () {
       x.rincianKeluar[ket] = (x.rincianKeluar[ket] || 0) + v;
     }
   });
-  bayarKhusus.forEach((r) => {
-    if (r.kas_pending_id && idKasPending.has(String(r.kas_pending_id))) return;
+  bayarKhususUnik.forEach((r) => {
     const x = ambil(r.tanggal); if (!x) return;
     const judul = judulPerId.get(String(r.iuran_id)) || 'Iuran khusus lainnya';
     x.khusus[judul] = (x.khusus[judul] || 0) + (Number(r.jumlah) || 0);
@@ -91,7 +94,7 @@ VIEWS.kas = async function () {
   let saldoBerjalan = 0;
   bulan.forEach((b) => {
     const x = perBulan.get(b);
-    const masuk = x.kas + x.lain + Object.values(x.khusus).reduce((a, n) => a + n, 0);
+    const masuk = x.kas + x.komisi + x.lain + Object.values(x.khusus).reduce((a, n) => a + n, 0);
     saldoBerjalan += masuk - x.keluar;
     x.masuk = masuk; x.surplus = masuk - x.keluar; x.saldoAkhir = saldoBerjalan;
   });
@@ -114,11 +117,11 @@ VIEWS.kas = async function () {
       const rincian = Object.entries(x.rincianKeluar).sort((a, c) => c[1] - a[1]).map(([k, n]) => `<div class="small">${esc(k)}: ${rp(n)}</div>`).join('') || '—';
       return `<tr><td class="kas-bulan-label" style="text-align:center!important;font-size:17px;font-weight:800;padding:13px 8px;background:#ecfeff"><b style="display:inline-block;background:#0e7490;color:#ffffff;border:1px solid #0891b2;border-radius:10px;padding:8px 14px;letter-spacing:.2px;box-shadow:0 2px 5px rgba(8,145,178,.18)">${esc(new Date(b + '-15T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }))}</b></td>
         <td class="num">${rp(x.kas)}</td>${judulKhusus.map((j) => `<td class="num">${rp(x.khusus[j] || 0)}</td>`).join('')}
-        <td class="num">${rp(x.lain)}</td><td>${rincian}</td><td class="num">${rp(x.keluar)}</td>
+        <td class="num">${rp(x.komisi)}</td><td class="num">${rp(x.lain)}</td><td>${rincian}</td><td class="num">${rp(x.keluar)}</td>
         <td class="num" style="color:${x.surplus < 0 ? 'var(--danger)' : '#166534'};font-weight:700">${rp(x.surplus)}</td><td class="num"><b>${rp(x.saldoAkhir)}</b></td></tr>`;
     }).join('');
     $('#kasRingkasan').innerHTML = `<div class="tablewrap"><table style="min-width:${680 + judulKhusus.length * 125}px">
-      <thead><tr><th>Bulan</th><th class="num">Iuran kas</th>${kolomKhusus}<th class="num">Pemasukan lain</th><th>Rincian pengeluaran</th><th class="num">Total keluar</th><th class="num">Surplus / defisit</th><th class="num">Saldo akhir</th></tr></thead>
+      <thead><tr><th>Bulan</th><th class="num">Iuran kas</th>${kolomKhusus}<th class="num">Komisi admin untuk kas</th><th class="num">Pemasukan lain</th><th>Rincian pengeluaran</th><th class="num">Total keluar</th><th class="num">Surplus / defisit</th><th class="num">Saldo akhir</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="${7 + judulKhusus.length}" class="empty">Belum ada pemasukan atau pengeluaran.</td></tr>`}</tbody></table></div>
       <div class="bar" style="justify-content:space-between;align-items:center;margin-top:10px">
         <span class="small">Menampilkan ${tampil.length ? tampil.length + ' bulan' : '0 bulan'} dari ${bulanFilter.length} bulan terpilih · Halaman ${halaman + 1} dari ${jumlahHalaman}</span>
@@ -131,7 +134,7 @@ VIEWS.kas = async function () {
   $('#view').innerHTML = `
     <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Kas</h2><button class="btn" id="btnKasNew" type="button">+ Tambah</button></div>
     <div class="stats">
-      <div class="stat"><div class="v">${rp(saldo)}</div><div class="l">Saldo kas saat ini (buku kas)</div></div>
+      <div class="stat"><div class="v">${rp(saldo)}</div><div class="l">Saldo kas saat ini (termasuk iuran khusus)</div></div>
       <div class="stat"><div class="v">${rp(totalMasuk)}</div><div class="l">Total pemasukan tercatat</div></div>
       <div class="stat"><div class="v">${rp(Math.abs(totalKeluar))}</div><div class="l">Total pengeluaran</div></div>
       <div class="stat"><div class="v">${bulan.length}</div><div class="l">Bulan dengan aktivitas</div></div>
@@ -145,7 +148,7 @@ VIEWS.kas = async function () {
       <div class="help" style="margin-top:8px">Satu link sama untuk semua anggota — semua orang melihat pembukuan yang sama. Ganti token akan mematikan link lama.</div>
     </div>
     <div class="card" style="border:1px solid #a5f3fc;border-radius:12px;box-shadow:0 2px 8px rgba(8,145,178,.06)"><h2>Ringkasan kas per bulan</h2>
-      <div class="help" style="margin-bottom:10px">Pilih rentang bulan yang ingin dilihat. Kosongkan salah satu atau kedua tanggal untuk rentang terbuka. Saldo akhir tetap merupakan saldo kumulatif buku kas.</div>
+      <div class="help" style="margin-bottom:10px">Pilih rentang bulan yang ingin dilihat. Kosongkan salah satu atau kedua tanggal untuk rentang terbuka. Saldo akhir mencakup iuran kas bulanan, iuran khusus, komisi admin untuk kas, pemasukan lain, dan pengeluaran.</div>
       <div class="row2" style="margin-bottom:12px"><label>Dari bulan<input id="kasDari" type="month"></label><label>Sampai bulan<input id="kasSampai" type="month"></label><button class="btn ghost sm" type="button" id="kasResetRentang">Tampilkan semua</button></div>
       <div id="kasRingkasan"><div class="empty">Memuat…</div></div></div>`;
   $('#kasDari').addEventListener('change', () => { halaman = 0; if ($('#kasSampai').value && $('#kasDari').value > $('#kasSampai').value) $('#kasSampai').value = $('#kasDari').value; renderRingkasan(); });
