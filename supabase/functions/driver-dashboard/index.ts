@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
       hitung(`traffic?kind=eq.visit&driver_slug=is.null&created_at=gte.${sejak(7)}`),
       hitung(`traffic?kind=eq.visit&driver_slug=is.null&created_at=gte.${sejak(30)}`),
     ]);
-    const kasRows = await dbJson('kas_transaksi?select=tanggal,jenis,driver_slug,jumlah,keterangan,created_at&order=tanggal.asc,created_at.asc&limit=10000');
+    const kasRows = await dbJson('kas_transaksi?select=tanggal,jenis,driver_slug,jumlah,keterangan,created_at&jenis=neq.komisi_admin&order=tanggal.asc,created_at.asc&limit=10000');
     const namaDriver: Record<string, string> = {};
     (await dbJson('drivers?select=slug,name')).forEach((x: any) => { namaDriver[x.slug] = x.name; });
     let saldo = 0, masuk = 0, keluar = 0, setoranku = 0;
