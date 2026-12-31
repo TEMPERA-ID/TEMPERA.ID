@@ -52,7 +52,8 @@ VIEWS.kas = async function () {
   const gagal = kr.error || ir.error || br.error;
   if (gagal) { $('#view').innerHTML = `<div class="empty">Gagal memuat laporan kas: ${esc(gagal.message)}</div>`; return; }
 
-  // Komisi admin bukan uang kas komunitas. Baris historis tetap tersimpan sebagai jejak, tetapi tidak masuk saldo/laporan.\n  const transaksi = (kr.data || []).filter((r) => r.jenis !== 'komisi_admin');
+  // Komisi admin bukan uang kas komunitas. Baris historis tetap tersimpan sebagai jejak, tetapi tidak masuk saldo/laporan.
+  const transaksi = (kr.data || []).filter((r) => r.jenis !== 'komisi_admin');
   const khusus = ir.data || [];
   const bayarKhusus = br.data || [];
   const judulPerId = new Map(khusus.map((x) => [String(x.id), x.judul || 'Iuran khusus tanpa judul']));
