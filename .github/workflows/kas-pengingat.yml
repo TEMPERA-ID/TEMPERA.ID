@@ -7,7 +7,7 @@ name: Pengingat Kas
 
 on:
   schedule:
-    - cron: '50 1 * * *'   # 01.50 UTC = 08.50 WIB (GitHub biasanya terlambat beberapa menit)
+    - cron: '0 2 * * *'    # 02.00 UTC = 09.00 WIB (GitHub biasanya terlambat beberapa menit)
   workflow_dispatch: {}
 
 permissions:
