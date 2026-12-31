@@ -128,10 +128,11 @@ Deno.serve(async (req) => {
     const slugUji = mode === 'uji' ? String(b.slug || '').toLowerCase() : null;
     if (mode === 'uji' && !/^[a-z0-9_-]{1,40}$/.test(slugUji)) return out({ ok: false, error: 'slug uji tidak valid' }, 400);
 
-    const [rows, drivers, transaksiKas, pinjaman, cicilan] = await Promise.all([
+    const [rows, drivers, transaksiKas, bayarKhusus, pinjaman, cicilan] = await Promise.all([
       db('rpc/rekap_iuran', { method: 'POST', body: JSON.stringify({ p_slug: null }) }),
       db('drivers?select=slug,name,phone,bebas_iuran,is_active&order=name.asc'),
-      db('kas_transaksi?select=jumlah&jenis=neq.komisi_admin&limit=10000'),
+      db('kas_transaksi?select=jumlah,kas_pending_id&jenis=neq.komisi_admin&limit=10000'),
+      db('iuran_khusus_bayar?select=jumlah,kas_pending_id&limit=10000'),
       db('kas_pinjaman?select=id,driver_slug,jumlah'),
       db('kas_pinjaman_cicilan?select=pinjaman_id,jumlah'),
     ]);
@@ -162,7 +163,10 @@ Deno.serve(async (req) => {
       if (sisa > 0) (pinjamanRinci[x.driver_slug] ||= []).push({ id: x.id, sisa });
     }
     for (const p of Object.values(pinjamanPer)) p.sisa = Math.max(0, p.total - p.dibayar);
-    const saldoKas = (transaksiKas || []).reduce((s, x) => s + Number(x.jumlah || 0), 0);
+    const idKasPending = new Set((transaksiKas || []).filter((x) => x.kas_pending_id).map((x) => String(x.kas_pending_id)));
+    const bayarKhususUnik = (bayarKhusus || []).filter((x) => !x.kas_pending_id || !idKasPending.has(String(x.kas_pending_id)));
+    const saldoKas = (transaksiKas || []).reduce((s, x) => s + Number(x.jumlah || 0), 0)
+      + bayarKhususUnik.reduce((s, x) => s + Number(x.jumlah || 0), 0);
     const lunas = [], menunggak = [], bebas = [], belumDitagih = [];
     for (const d of (drivers || [])) {
       if (d.is_active === false) continue;
