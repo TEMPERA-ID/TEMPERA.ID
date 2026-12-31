@@ -78,7 +78,6 @@ VIEWS.kas = async function () {
     const x = ambil(r.tanggal); if (!x) return;
     const n = Number(r.jumlah) || 0;
     if (n > 0 && r.jenis === 'setoran_driver') x.kas += n;
-    
     else if (n > 0) {
       x.lain += n;
       const ket = (r.keterangan || 'Pemasukan lainnya tanpa keterangan').trim();
