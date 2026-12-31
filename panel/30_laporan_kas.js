@@ -41,7 +41,7 @@ async function loadLaporan() {
 }
 
 /* ---------- KAS ---------- */
-const KAS_JENIS = { setoran_driver: 'Iuran kas', komisi_admin: 'Komisi admin (otomatis)', pengeluaran: 'Pengeluaran', lainnya: 'Pemasukan lain', angsuran_pinjaman: 'Angsuran pinjaman' };
+const KAS_JENIS = { setoran_driver: 'Iuran kas', pengeluaran: 'Pengeluaran', lainnya: 'Pemasukan lain', angsuran_pinjaman: 'Angsuran pinjaman' };
 let KAS_ROWS = [];
 VIEWS.kas = async function () {
   const [kr, ir, br] = await Promise.all([
@@ -52,7 +52,8 @@ VIEWS.kas = async function () {
   const gagal = kr.error || ir.error || br.error;
   if (gagal) { $('#view').innerHTML = `<div class="empty">Gagal memuat laporan kas: ${esc(gagal.message)}</div>`; return; }
 
-  const transaksi = kr.data || [];
+  // Komisi admin bukan uang kas komunitas. Baris historis tetap tersimpan sebagai jejak, tetapi tidak masuk saldo/laporan.
+  const transaksi = (kr.data || []).filter((r) => r.jenis !== 'komisi_admin');
   const khusus = ir.data || [];
   const bayarKhusus = br.data || [];
   const judulPerId = new Map(khusus.map((x) => [String(x.id), x.judul || 'Iuran khusus tanpa judul']));
@@ -70,14 +71,13 @@ VIEWS.kas = async function () {
   const ambil = (tanggal) => {
     const m = String(tanggal || '').slice(0, 7);
     if (!/^\d{4}-\d{2}$/.test(m)) return null;
-    if (!perBulan.has(m)) perBulan.set(m, { kas: 0, khusus: {}, komisi: 0, lain: 0, keluar: 0, rincianLain: {}, rincianKeluar: {} });
+    if (!perBulan.has(m)) perBulan.set(m, { kas: 0, khusus: {}, lain: 0, keluar: 0, rincianLain: {}, rincianKeluar: {} });
     return perBulan.get(m);
   };
   transaksi.forEach((r) => {
     const x = ambil(r.tanggal); if (!x) return;
     const n = Number(r.jumlah) || 0;
     if (n > 0 && r.jenis === 'setoran_driver') x.kas += n;
-    else if (n > 0 && r.jenis === 'komisi_admin') x.komisi += n;
     else if (n > 0) {
       x.lain += n;
       const ket = (r.keterangan || 'Pemasukan lainnya tanpa keterangan').trim();
@@ -98,7 +98,7 @@ VIEWS.kas = async function () {
   let saldoBerjalan = 0;
   bulan.forEach((b) => {
     const x = perBulan.get(b);
-    const masuk = x.kas + x.komisi + x.lain + Object.values(x.khusus).reduce((a, n) => a + n, 0);
+    const masuk = x.kas + x.lain + Object.values(x.khusus).reduce((a, n) => a + n, 0);
     saldoBerjalan += masuk - x.keluar;
     x.masuk = masuk; x.surplus = masuk - x.keluar; x.saldoAkhir = saldoBerjalan;
   });
@@ -122,11 +122,11 @@ VIEWS.kas = async function () {
       const rincianKeluar = Object.entries(x.rincianKeluar).sort((a, c) => c[1] - a[1]).map(([k, n]) => `<div class="small">${esc(k)}: ${rp(n)}</div>`).join('') || '—';
       return `<tr><td class="kas-bulan-label" style="text-align:center!important;font-size:17px;font-weight:800;padding:13px 8px;background:#ecfeff"><b style="display:inline-block;background:#0e7490;color:#ffffff;border:1px solid #0891b2;border-radius:10px;padding:8px 14px;letter-spacing:.2px;box-shadow:0 2px 5px rgba(8,145,178,.18)">${esc(new Date(b + '-15T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }))}</b></td>
         <td class="num">${rp(x.kas)}</td>${judulKhusus.map((j) => `<td class="num">${rp(x.khusus[j] || 0)}</td>`).join('')}
-        <td class="num">${rp(x.komisi)}</td><td class="num">${rp(x.lain)}</td><td>${rincianMasuk}</td><td>${rincianKeluar}</td><td class="num">${rp(x.keluar)}</td>
+        <td class="num">${rp(x.lain)}</td><td>${rincianMasuk}</td><td>${rincianKeluar}</td><td class="num">${rp(x.keluar)}</td>
         <td class="num" style="color:${x.surplus < 0 ? 'var(--danger)' : '#166534'};font-weight:700">${rp(x.surplus)}</td><td class="num"><b>${rp(x.saldoAkhir)}</b></td></tr>`;
     }).join('');
     $('#kasRingkasan').innerHTML = `<div class="tablewrap"><table style="min-width:${820 + judulKhusus.length * 125}px">
-      <thead><tr><th>Bulan</th><th class="num">Iuran kas</th>${kolomKhusus}<th class="num">Komisi admin untuk kas</th><th class="num">Pemasukan lain</th><th>Rincian pemasukan lain</th><th>Rincian pengeluaran</th><th class="num">Total keluar</th><th class="num">Surplus / defisit</th><th class="num">Saldo akhir</th></tr></thead>
+      <thead><tr><th>Bulan</th><th class="num">Iuran kas</th>${kolomKhusus}<th class="num">Pemasukan lain</th><th>Rincian pemasukan lain</th><th>Rincian pengeluaran</th><th class="num">Total keluar</th><th class="num">Surplus / defisit</th><th class="num">Saldo akhir</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="${9 + judulKhusus.length}" class="empty">Belum ada pemasukan atau pengeluaran.</td></tr>`}</tbody></table></div>
       <div class="bar" style="justify-content:space-between;align-items:center;margin-top:10px">
         <span class="small">Menampilkan ${tampil.length ? tampil.length + ' bulan' : '0 bulan'} dari ${bulanFilter.length} bulan terpilih · Halaman ${halaman + 1} dari ${jumlahHalaman}</span>
@@ -153,7 +153,7 @@ VIEWS.kas = async function () {
       <div class="help" style="margin-top:8px">Satu link sama untuk semua anggota — semua orang melihat pembukuan yang sama. Ganti token akan mematikan link lama.</div>
     </div>
     <div class="card" style="border:1px solid #a5f3fc;border-radius:12px;box-shadow:0 2px 8px rgba(8,145,178,.06)"><h2>Ringkasan kas per bulan</h2>
-      <div class="help" style="margin-bottom:10px">Pilih rentang bulan yang ingin dilihat. Kosongkan salah satu atau kedua tanggal untuk rentang terbuka. Saldo akhir mencakup iuran kas bulanan, iuran khusus, komisi admin untuk kas, pemasukan lain, dan pengeluaran.</div>
+      <div class="help" style="margin-bottom:10px">Pilih rentang bulan yang ingin dilihat. Kosongkan salah satu atau kedua tanggal untuk rentang terbuka. Saldo akhir mencakup iuran kas bulanan, iuran khusus, pemasukan lain, dan pengeluaran.</div>
       <div class="row2" style="margin-bottom:12px"><label>Dari bulan<input id="kasDari" type="month"></label><label>Sampai bulan<input id="kasSampai" type="month"></label><button class="btn ghost sm" type="button" id="kasResetRentang">Tampilkan semua</button></div>
       <div id="kasRingkasan"><div class="empty">Memuat…</div></div></div>`;
   $('#kasDari').addEventListener('change', () => { halaman = 0; if ($('#kasSampai').value && $('#kasDari').value > $('#kasSampai').value) $('#kasSampai').value = $('#kasDari').value; renderRingkasan(); });
