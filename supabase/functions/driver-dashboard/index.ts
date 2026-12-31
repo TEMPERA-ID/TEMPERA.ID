@@ -83,11 +83,23 @@ Deno.serve(async (req) => {
       hitung(`traffic?kind=eq.visit&driver_slug=is.null&created_at=gte.${sejak(7)}`),
       hitung(`traffic?kind=eq.visit&driver_slug=is.null&created_at=gte.${sejak(30)}`),
     ]);
-    const kasRows = await dbJson('kas_transaksi?select=tanggal,jenis,driver_slug,jumlah,keterangan,created_at&jenis=neq.komisi_admin&order=tanggal.asc,created_at.asc&limit=10000');
+    const kasRows = await dbJson('kas_transaksi?select=tanggal,jenis,driver_slug,jumlah,keterangan,kas_pending_id,created_at&jenis=neq.komisi_admin&order=tanggal.asc,created_at.asc&limit=10000');
+    const [bayarKhusus, iuranKhusus] = await Promise.all([
+      dbJson('iuran_khusus_bayar?select=iuran_id,driver_slug,jumlah,tanggal,keterangan,kas_pending_id,created_at&order=tanggal.asc,created_at.asc&limit=10000'),
+      dbJson('iuran_khusus?select=id,judul'),
+    ]);
+    const idKasPending = new Set(kasRows.filter((x: any) => x.kas_pending_id).map((x: any) => String(x.kas_pending_id)));
+    const bayarKhususUnik = bayarKhusus.filter((x: any) => !x.kas_pending_id || !idKasPending.has(String(x.kas_pending_id)));
+    const judulIuran = new Map(iuranKhusus.map((x: any) => [String(x.id), String(x.judul || 'Iuran khusus')]));
+    const kasGabung = [...kasRows, ...bayarKhususUnik.map((x: any) => ({
+      tanggal: x.tanggal, jenis: 'lainnya', driver_slug: x.driver_slug, jumlah: x.jumlah,
+      keterangan: 'Iuran khusus: ' + (judulIuran.get(String(x.iuran_id)) || 'Iuran khusus'),
+      created_at: x.created_at,
+    }))].sort((a: any, b: any) => String(a.tanggal || '').localeCompare(String(b.tanggal || '')) || String(a.created_at || '').localeCompare(String(b.created_at || '')));
     const namaDriver: Record<string, string> = {};
     (await dbJson('drivers?select=slug,name')).forEach((x: any) => { namaDriver[x.slug] = x.name; });
     let saldo = 0, masuk = 0, keluar = 0, setoranku = 0;
-    const kasList = kasRows.map((k: any) => {
+    const kasList = kasGabung.map((k: any) => {
       const j = Number(k.jumlah) || 0; saldo += j;
       if (j > 0) masuk += j; else keluar += -j;
       if (k.jenis === 'setoran_driver' && k.driver_slug === d.slug) setoranku += j;
