@@ -127,7 +127,7 @@ VIEWS.kas = async function () {
         <td class="num">${rp(x.lain)}</td><td>${rincianMasuk}</td><td>${rincianKeluar}</td><td class="num">${rp(x.keluar)}</td>
         <td class="num" style="color:${x.surplus < 0 ? 'var(--danger)' : '#166534'};font-weight:700">${rp(x.surplus)}</td><td class="num"><b>${rp(x.saldoAkhir)}</b></td></tr>`;
     }).join('');
-    $('#kasRingkasan').innerHTML = `<div class="tablewrap"><table style="min-width:${820 + judulKhusus.length * 125}px">
+    $('#kasRingkasan').innerHTML = `<div class="tablewrap"><table style="min-width:${945 + judulKhusus.length * 125}px">
       <thead><tr><th>Bulan</th><th class="num">Iuran kas</th><th class="num">Komisi admin</th>${kolomKhusus}<th class="num">Pemasukan lain</th><th>Rincian pemasukan lain</th><th>Rincian pengeluaran</th><th class="num">Total keluar</th><th class="num">Surplus / defisit</th><th class="num">Saldo akhir</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="${10 + judulKhusus.length}" class="empty">Belum ada pemasukan atau pengeluaran.</td></tr>`}</tbody></table></div>
       <div class="bar" style="justify-content:space-between;align-items:center;margin-top:10px">
