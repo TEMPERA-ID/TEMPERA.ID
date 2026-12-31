@@ -1,4 +1,4 @@
-// Edge Function: kas-pengingat (173_kas-pengingat.ts) — PENGINGAT KAS lewat WhatsApp ke driver yang belum lunas.
+// Edge Function: kas-pengingat (173_kas-pengingat.ts) — pengingat kas + cicilan dan ringkasan kas ke seluruh driver aktif.
 // Verify JWT: MATI (diperiksa sendiri di bawah).
 // Pemanggil:
 //  - Jadwal harian (GitHub Actions "Pengingat Kas", 09.00 WIB) dengan header x-cek-key = secret MIDTRANS_CEK_KEY,
@@ -6,7 +6,7 @@
 //  - Panel admin (tombol "Kirim pengingat sekarang") dengan token login admin, body {mode:'manual'}.
 //  - Uji: {mode:'uji', slug:'tmp-011', paksa:true} (admin / x-cek-key) -> hanya ke driver itu; {dry:true} = tidak mengirim apa pun.
 // Aturan:
-//  - Hanya driver aktif, tidak bebas iuran, dengan sisa kas (s.d. bulan ini) > 0.
+//  - Ringkasan kas dikirim ke seluruh driver aktif; rincian tunggakan kas/cicilan ditambahkan jika ada.
 //  - Maksimal 1 pesan per driver per hari per jenis (tabel kas_pengingat_log, unik) -> tidak dobel walau dipanggil ulang.
 //  - Nada: tgl 1 ramah, 8 & 15 pengingat, 22 & 29 tegas. Manual memakai nada pengingat.
 //  - Jeda 4 detik antarpesan (menjaga nomor WA dari blokir). Ringkasan ke Telegram admin.
@@ -131,7 +131,7 @@ Deno.serve(async (req) => {
     const [rows, drivers, transaksiKas, bayarKhusus, pinjaman, cicilan] = await Promise.all([
       db('rpc/rekap_iuran', { method: 'POST', body: JSON.stringify({ p_slug: null }) }),
       db('drivers?select=slug,name,phone,bebas_iuran,is_active&order=name.asc'),
-      db('kas_transaksi?select=jumlah,kas_pending_id&jenis=neq.komisi_admin&limit=10000'),
+      db('kas_transaksi?select=jumlah,kas_pending_id&limit=10000'),
       db('iuran_khusus_bayar?select=jumlah,kas_pending_id&limit=10000'),
       db('kas_pinjaman?select=id,driver_slug,jumlah'),
       db('kas_pinjaman_cicilan?select=pinjaman_id,jumlah'),
@@ -181,7 +181,7 @@ Deno.serve(async (req) => {
     }
     const ringkasanKas = teksRingkasanKas({ bulanIni, lunas, menunggak, bebas, belumDitagih, saldo: saldoKas });
 
-    let target = (drivers || []).filter((d) => (mode !== 'uji' || d.slug === slugUji) && (d.is_active !== false || Number(pinjamanPer[d.slug]?.sisa || 0) > 0));
+    let target = (drivers || []).filter((d) => mode === 'uji' ? d.slug === slugUji : d.is_active !== false);
     if (mode === 'uji' && !target.length) return out({ ok: false, error: 'anggota tidak ditemukan atau tidak aktif' }, 404);
     if (!target.length) return out({ ok: true, dikirim: 0, catatan: 'tidak ada driver aktif' });
 
@@ -195,8 +195,6 @@ Deno.serve(async (req) => {
       const p = per[d.slug] || { slug: d.slug, nama: d.name, total: 0, daftar: [] };
       const sisaPinjaman = Number(pinjamanPer[d.slug]?.sisa || 0);
       const punyaTunggakan = p.total > 0 || sisaPinjaman > 0;
-      if (!punyaTunggakan && mode !== 'uji') continue;
-      if (!punyaTunggakan && mode === 'uji' && b.paksa !== true) { hasil.push({ slug:d.slug, nama:d.name, total_kas:p.total, sisa_pinjaman:0, akan_dikirim:false, catatan:'tidak ada tunggakan' }); continue; }
       const wa = normalizeWA(d.phone);
       if (!wa) { hasil.push({ slug: d.slug, nama: d.name, total: p.total, ok: false, alasan: 'nomor WA kosong' }); continue; }
 
@@ -221,7 +219,7 @@ ${daftarPinjaman.slice(1).join('\n')}`;
         }
       }
       const pesan = pesanPribadi ? `${pesanPribadi}\n\n━━━━━━━━━━━━━━\n${ringkasanKas}` : ringkasanKas;
-      if (dry) { hasil.push({ slug:d.slug, nama:d.name, total_kas:p.total, sisa_pinjaman:sisaPinjaman, status_iuran:p.total>0?'belum lunas':'lunas/bebas iuran', daftar:p.daftar, akan_dikirim:punyaTunggakan, catatan, contoh:hasil.length?undefined:pesan }); continue; }
+      if (dry) { hasil.push({ slug:d.slug, nama:d.name, total_kas:p.total, sisa_pinjaman:sisaPinjaman, status_iuran:p.total>0?'belum lunas':'lunas/bebas iuran', daftar:p.daftar, akan_dikirim:true, catatan, contoh:hasil.length?undefined:pesan }); continue; }
 
       // Satu catatan anti-dobel per driver, tanggal, dan mode; berlaku untuk ringkasan + pengingat gabungan.
       let klaim;
