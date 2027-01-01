@@ -113,6 +113,37 @@ function pilih(p){
     :'<div class="muted">Pilih yang ingin dibayar.</div>';
   $('#btnBayar').disabled=!(p&&p.jumlah>0); $('#btnBayar').textContent=p&&p.jumlah>0?`Bayar ${rp(p.jumlah+b)}`:'Bayar';
 }
+function rincianAlokasi(jumlah){
+  const d=INFO; let sisa=Math.max(0,Number(jumlah)||0); const hasil=[];
+  const tunggakan=(d.tunggakan||[]).slice().sort((a,b)=>String(a.bulan).localeCompare(String(b.bulan)));
+  for(const t of tunggakan){
+    if(sisa<=0) break;
+    const tagih=Math.max(0,Number(t.sisa)||0), bayar=Math.min(sisa,tagih);
+    if(bayar>0){ hasil.push({bulan:t.bulan,nominal:bayar,parsial:bayar<tagih}); sisa-=bayar; }
+  }
+  const tarif=Math.max(0,Number(d.tarif)||0);
+  if(tarif>0 && sisa>0){
+    const now=new Date(Date.now()+7*3600000);
+    let y=now.getUTCFullYear(), m=now.getUTCMonth()+1;
+    m++; if(m>12){m=1;y++;}
+    // Lewati bulan di muka yang sudah tercatat pada rekap.
+    let lewati=Math.max(0,Number(d.dibayar_dimuka)||0);
+    while(lewati-->0){m++;if(m>12){m=1;y++;}}
+    for(let i=0;i<36 && sisa>0;i++){
+      const ym=y+'-'+String(m).padStart(2,'0');
+      const bayar=Math.min(sisa,tarif);
+      hasil.push({bulan:ym,nominal:bayar,parsial:bayar<tarif});
+      sisa-=bayar; m++;if(m>12){m=1;y++;}
+    }
+  }
+  return {hasil,sisa};
+}
+function teksAlokasi(jumlah){
+  const a=rincianAlokasi(jumlah);
+  if(!a.hasil.length) return 'Tidak ada alokasi yang bisa dihitung';
+  const daftar=a.hasil.map(x=>namaBulan(x.bulan)+(x.parsial?' (sebagian)':'')).join(', ');
+  return 'Alokasi: '+daftar+(a.sisa>0?' · sisa '+rp(a.sisa)+' belum menutup 1 bulan penuh':'');
+}
 function gambar(){
   const d=INFO;
   $('#greet').textContent=`Halo, ${d.driver_name||'Mitra'}`;
@@ -133,8 +164,8 @@ function gambar(){
     if(n){ $('#kStatus').className='status hutang'; $('#kStatus').innerHTML=`⚠️ Belum lunas <b>${n} bulan</b> (${esc(d.tunggakan.map(t=>namaBulan(t.bulan)).join(', '))}): <b>${rp(d.total_tunggakan)}</b>`; }
     else{ $('#kStatus').className='status lunas'; $('#kStatus').textContent=d.dibayar_dimuka?`✅ Lunas, sudah dibayar di muka ${d.dibayar_dimuka} bulan.`:'✅ Iuran kas lunas sampai bulan ini.'; }
     const opsi=[];
-    if(n) opsi.push({key:'tunggakan',tujuan:'kas',jumlah:d.total_tunggakan,label:`Lunasi tunggakan (${n} bulan)`,sub:'Menutup bulan tertua lebih dulu'});
-    [1,3,6].forEach(k=>{ if(d.tarif>0) opsi.push({key:'b'+k,tujuan:'kas',jumlah:d.tarif*k,label:`Iuran ${k} bulan`,sub:n?'Menutup tunggakan tertua lebih dulu':'Bayar di muka'}); });
+    if(n) opsi.push({key:'tunggakan',tujuan:'kas',jumlah:d.total_tunggakan,label:`Lunasi tunggakan (${n} bulan)`,sub:teksAlokasi(d.total_tunggakan)});
+    [1,3,6].forEach(k=>{ if(d.tarif>0) opsi.push({key:'b'+k,tujuan:'kas',jumlah:d.tarif*k,label:`Iuran ${k} bulan`,sub:teksAlokasi(d.tarif*k)}); });
     $('#kOpts').innerHTML=opsi.map(o=>`<button type="button" class="opt" data-key="${o.key}"><span><b>${esc(o.label)}</b><small>${esc(o.sub)}</small></span><span class="v">${rp(o.jumlah)}</span></button>`).join('');
     $('#kOpts').querySelectorAll('.opt').forEach((el,i)=>el.addEventListener('click',()=>pilih(opsi[i])));
   }
