@@ -83,7 +83,9 @@ Deno.serve(async (req) => {
       hitung(`traffic?kind=eq.visit&driver_slug=is.null&created_at=gte.${sejak(7)}`),
       hitung(`traffic?kind=eq.visit&driver_slug=is.null&created_at=gte.${sejak(30)}`),
     ]);
-    const kasRows = await dbJson('kas_transaksi?select=tanggal,jenis,driver_slug,jumlah,keterangan,kas_pending_id,created_at&jenis=neq.komisi_admin&order=tanggal.asc,created_at.asc&limit=10000');
+    // Komisi admin yang sudah dicatat di ledger kas adalah pemasukan kas; jangan dikecualikan dari saldo Mitra.
+    // Tidak menghitung orders.admin_cut_amount di sini agar tidak menggandakan transaksi ledger.
+    const kasRows = await dbJson('kas_transaksi?select=tanggal,jenis,driver_slug,jumlah,keterangan,kas_pending_id,created_at&order=tanggal.asc,created_at.asc&limit=10000');
     const [bayarKhusus, iuranKhusus] = await Promise.all([
       dbJson('iuran_khusus_bayar?select=iuran_id,driver_slug,jumlah,tanggal,keterangan,kas_pending_id,created_at&order=tanggal.asc,created_at.asc&limit=10000'),
       dbJson('iuran_khusus?select=id,judul'),
