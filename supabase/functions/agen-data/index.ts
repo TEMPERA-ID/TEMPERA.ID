@@ -73,10 +73,10 @@ Deno.serve(async (req) => {
       const total=keys.reduce((a,b)=>{for(const k of ['iuran_kas','iuran_khusus','komisi_admin','pemasukan_lain','pengeluaran','total_pemasukan','surplus_defisit'])a[k]=(a[k]||0)+per[b][k];return a;},{} as Record<string,number>);
       if (aksi==='laporan') {
         const [pj,ci,dr,portal,siteRow]=await Promise.all([
-          sb.from('kas_pinjaman').select('id,driver_slug,jumlah,tanggal,keterangan').order('tanggal',{ascending:true}),
-          sb.from('kas_pinjaman_cicilan').select('pinjaman_id,jumlah,tanggal'),
-          sb.from('drivers').select('slug,name,driver_code'),
-          sb.from('driver_portal').select('driver_slug,token'),
+          sb.from('kas_pinjaman').select('id,driver_slug,jumlah,tanggal,keterangan').order('tanggal',{ascending:true}).order('created_at',{ascending:true}).limit(10000),
+          sb.from('kas_pinjaman_cicilan').select('pinjaman_id,jumlah,tanggal').limit(10000),
+          sb.from('drivers').select('slug,name,driver_code').limit(10000),
+          sb.from('driver_portal').select('driver_slug,token').limit(10000),
           sb.from('app_settings').select('value').eq('key','site_url').maybeSingle()
         ]);
         const e=pj.error||ci.error||dr.error||portal.error||siteRow.error;if(e)return galat('data pinjaman/link pembayaran: '+e.message);
@@ -87,7 +87,24 @@ Deno.serve(async (req) => {
         const bayar:Record<string,number>={};
         for(const x of (ci.data??[]) as any[])bayar[String(x.pinjaman_id)]=(bayar[String(x.pinjaman_id)]||0)+(Number(x.jumlah)||0);
         const daftar=((pj.data??[]) as any[]).map(x=>({id:x.id,driver_slug:x.driver_slug,nama:nama[x.driver_slug]?.name||x.driver_slug,kode:nama[x.driver_slug]?.driver_code||'',tanggal:x.tanggal,jumlah:Number(x.jumlah)||0,terbayar:bayar[String(x.id)]||0,sisa:Math.max(0,(Number(x.jumlah)||0)-(bayar[String(x.id)]||0)),keterangan:x.keterangan||'',link_bayar:tokenBySlug[x.driver_slug]?site+'/kas-bayar.html?t='+encodeURIComponent(tokenBySlug[x.driver_slug])+'&pinjaman='+encodeURIComponent(String(x.id)):null}));
-        const pinjaman={total:daftar.reduce((a,x)=>a+x.jumlah,0),terbayar:daftar.reduce((a,x)=>a+x.terbayar,0),sisa:daftar.reduce((a,x)=>a+x.sisa,0),daftar};
+        const pinjaman={jumlah_peminjam:daftar.length,total:daftar.reduce((a,x)=>a+x.jumlah,0),terbayar:daftar.reduce((a,x)=>a+x.terbayar,0),sisa:daftar.reduce((a,x)=>a+x.sisa,0),daftar:[...daftar].sort((a,b)=>String(a.nama).localeCompare(String(b.nama),'id'))};
+        // Teks kanonis disusun di server dari seluruh baris, bukan diringkas ulang oleh model.
+        const rp=(n:number)=>'Rp'+Math.round(Number(n)||0).toLocaleString('id-ID');
+        pinjaman['teks_lengkap']=[
+          '*RIWAYAT PINJAMAN ANGGOTA*',
+          ...pinjaman.daftar.flatMap((x:any)=>[
+            '',
+            '👤 *'+x.nama+'*',
+            '🆔 '+(x.kode||x.driver_slug),
+            '💰 Jumlah pinjaman: '+rp(x.jumlah),
+            '📅 Tanggal pencairan: '+String(x.tanggal||'-').split('-').reverse().join('-'),
+            '📋 *RIWAYAT CICILAN*',
+            x.terbayar>0?'Total cicilan tercatat: '+rp(x.terbayar):'Belum ada pembayaran cicilan.',
+            '💵 Total dibayar: '+rp(x.terbayar),
+            '⚠️ Sisa pinjaman: '+rp(x.sisa),
+            '🔗 Link pembayaran cicilan: '+(x.link_bayar||'Link belum tersedia')
+          ])
+        ].join('\\n');
         const [anggotaKas, anggotaData] = await Promise.all([
           sb.rpc('rekap_iuran', {p_slug:null}),
           sb.from('drivers').select('slug,name,driver_code')
