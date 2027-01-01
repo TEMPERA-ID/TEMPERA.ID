@@ -114,35 +114,23 @@ function pilih(p){
   $('#btnBayar').disabled=!(p&&p.jumlah>0); $('#btnBayar').textContent=p&&p.jumlah>0?`Bayar ${rp(p.jumlah+b)}`:'Bayar';
 }
 function rincianAlokasi(jumlah){
-  const d=INFO; let sisa=Math.max(0,Number(jumlah)||0); const hasil=[];
-  const tunggakan=(d.tunggakan||[]).slice().sort((a,b)=>String(a.bulan).localeCompare(String(b.bulan)));
-  for(const t of tunggakan){
+  let sisa=Math.max(0,Number(jumlah)||0); const hasil=[];
+  const jadwal=(INFO&&INFO.rincian_bulan)||[];
+  for(const b of jadwal){
     if(sisa<=0) break;
-    const tagih=Math.max(0,Number(t.sisa)||0), bayar=Math.min(sisa,tagih);
-    if(bayar>0){ hasil.push({bulan:t.bulan,nominal:bayar,parsial:bayar<tagih}); sisa-=bayar; }
-  }
-  const tarif=Math.max(0,Number(d.tarif)||0);
-  if(tarif>0 && sisa>0){
-    const now=new Date(Date.now()+7*3600000);
-    let y=now.getUTCFullYear(), m=now.getUTCMonth()+1;
-    m++; if(m>12){m=1;y++;}
-    // Lewati bulan di muka yang sudah tercatat pada rekap.
-    let lewati=Math.max(0,Number(d.dibayar_dimuka)||0);
-    while(lewati-->0){m++;if(m>12){m=1;y++;}}
-    for(let i=0;i<36 && sisa>0;i++){
-      const ym=y+'-'+String(m).padStart(2,'0');
-      const bayar=Math.min(sisa,tarif);
-      hasil.push({bulan:ym,nominal:bayar,parsial:bayar<tarif});
-      sisa-=bayar; m++;if(m>12){m=1;y++;}
-    }
+    const kurang=Math.max(0,Number(b.sisa)||0);
+    if(kurang<=0) continue;
+    const bayar=Math.min(sisa,kurang);
+    hasil.push({bulan:b.bulan,nominal:bayar,tagihan:Number(b.tagihan)||0,parsial:bayar<kurang});
+    sisa-=bayar;
   }
   return {hasil,sisa};
 }
 function teksAlokasi(jumlah){
   const a=rincianAlokasi(jumlah);
-  if(!a.hasil.length) return 'Tidak ada alokasi yang bisa dihitung';
-  const daftar=a.hasil.map(x=>namaBulan(x.bulan)+(x.parsial?' (sebagian)':'')).join(', ');
-  return 'Alokasi: '+daftar+(a.sisa>0?' · sisa '+rp(a.sisa)+' belum menutup 1 bulan penuh':'');
+  if(!a.hasil.length) return 'Tidak ada kewajiban bulan yang dapat dialokasikan';
+  const daftar=a.hasil.map(x=>namaBulan(x.bulan)+' '+rp(x.nominal)+(x.parsial?' (sebagian)':'')).join(' · ');
+  return 'Untuk: '+daftar+(a.sisa>0?' · sisa '+rp(a.sisa)+' belum teralokasi':'');
 }
 function gambar(){
   const d=INFO;
