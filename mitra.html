@@ -864,10 +864,19 @@ async function buatDokumenManual(e){
   e.preventDefault();const f=e.target,m=$('#dmMsg'),jenis=$('#dmJenis').value;
   const data={customer_name:$('#dmNama').value,customer_wa:$('#dmWa').value.trim(),trip_date:$('#dmTanggal').value,trip_time:$('#dmJam').value,fleet_name:$('#dmArmada').value,pax:Number($('#dmPax').value||1),pickup_note:$('#dmJemput').value,destinations:$('#dmTujuan').value};
   if(jenis==='invoice')Object.assign(data,{total:Number($('#dmTotal').value),payment_status:$('#dmBayar').value,paid_amount:Number($('#dmDibayar').value||0),payment_note:$('#dmCatatan').value});
-  if(typeof snap==='undefined'){pesan(m,'Modul pembayaran belum termuat. Periksa koneksi lalu muat ulang.','err');return;}
-  sibuk(f,true);pesan(m,'Menyiapkan pembayaran donasi Rp10.000…');
+  sibuk(f,true);pesan(m,'Memeriksa hak penerbitan dokumen…');
   const bayar=await api('create-dokumen-payment',{token:token.get(),jenis,data});
   if(!bayar.ok){sibuk(f,false);pesan(m,bayar.error||'Gagal menyiapkan pembayaran.','err');return;}
+  if(bayar.gratis){
+    pesan(m,'Kuota surat jalan gratis tersedia. Menerbitkan dokumen…');
+    const terbit=await api('dokumen-manual-mitra',{aksi:'buat',token:token.get(),data});
+    sibuk(f,false);
+    if(terbit.ok){pesan(m,'Surat jalan gratis berhasil diterbitkan. Kuota satu kali telah digunakan.','ok');f.reset();$('#dmJam').value='08:00';$('#dmPax').value='4';$('#dmInvoiceFields').hidden=false;await muatDokumenManual();}
+    else pesan(m,terbit.error||'Surat jalan belum berhasil diterbitkan.','err');
+    return;
+  }
+  if(typeof snap==='undefined'){sibuk(f,false);pesan(m,'Modul pembayaran belum termuat. Periksa koneksi lalu muat ulang.','err');return;}
+  pesan(m,'Menyiapkan pembayaran donasi Rp10.000…');
   let diproses=false;
   const cek=async()=>{
     if(diproses)return;diproses=true;pesan(m,'Memeriksa konfirmasi pembayaran…');
