@@ -72,22 +72,34 @@ Deno.serve(async req => {
     }
     if (aksi !== 'buat') return jawab({ ok: false, error: 'Aksi tidak dikenal.' }, 400);
     const paymentId = String(body.kas_pending_id || '');
-    if (!/^[0-9a-f-]{36}$/i.test(paymentId)) return jawab({ ok: false, error: 'Pembayaran donasi wajib diselesaikan sebelum dokumen diterbitkan.' }, 402);
-    const pendingRows = await db(`kas_pending?select=id,driver_slug,jumlah,status,tujuan,dokumen_jenis,dokumen_data,manual_document_id&id=eq.${e(paymentId)}&limit=1`);
-    const pending = pendingRows[0];
-    if (!pending || pending.driver_slug !== driver.slug || pending.tujuan !== 'dokumen' || Number(pending.jumlah) !== 10000)
-      return jawab({ ok: false, error: 'Pembayaran donasi tidak ditemukan atau tidak sesuai.' }, 403);
-    if (pending.status !== 'selesai') return jawab({ ok: false, error: 'Pembayaran donasi belum terkonfirmasi. Dokumen belum dapat diterbitkan.' }, 402);
-    const existing = await db(`manual_documents?select=id,jenis,nomor,token,status,data,revisi,dibuat_pada&kas_pending_id=eq.${e(paymentId)}&limit=1`);
-    if (existing[0]) {
-      const siteRows = await db('app_settings?select=key,value&key=eq.site_url');
-      const site = String(siteRows[0]?.value || 'https://tempera.id').replace(/\/+$/, '');
-      const row = existing[0], halaman = row.jenis === 'invoice' ? 'invoice.html' : 'surat-jalan.html';
-      return jawab({ ok: true, document: { ...row, url: `${site}/${halaman}?t=${row.token}` }, sudah_terbit: true });
+    let pending: any = null;
+    let gratis: any = null;
+    let jenis = '';
+    let data: any = {};
+    if (/^[0-9a-f-]{36}$/i.test(paymentId)) {
+      const pendingRows = await db(`kas_pending?select=id,driver_slug,jumlah,status,tujuan,dokumen_jenis,dokumen_data,manual_document_id&id=eq.${e(paymentId)}&limit=1`);
+      pending = pendingRows[0];
+      if (!pending || pending.driver_slug !== driver.slug || pending.tujuan !== 'dokumen' || Number(pending.jumlah) !== 10000)
+        return jawab({ ok: false, error: 'Pembayaran donasi tidak ditemukan atau tidak sesuai.' }, 403);
+      if (pending.status !== 'selesai') return jawab({ ok: false, error: 'Pembayaran donasi belum terkonfirmasi. Dokumen belum dapat diterbitkan.' }, 402);
+      const existing = await db(`manual_documents?select=id,jenis,nomor,token,status,data,revisi,dibuat_pada&kas_pending_id=eq.${e(paymentId)}&limit=1`);
+      if (existing[0]) {
+        const siteRows = await db('app_settings?select=key,value&key=eq.site_url');
+        const site = String(siteRows[0]?.value || 'https://tempera.id').replace(/\\/+$/, '');
+        const row = existing[0], halaman = row.jenis === 'invoice' ? 'invoice.html' : 'surat-jalan.html';
+        return jawab({ ok: true, document: { ...row, url: `${site}/${halaman}?t=${row.token}` }, sudah_terbit: true });
+      }
+      jenis = pending.dokumen_jenis;
+      data = pending.dokumen_data && typeof pending.dokumen_data === 'object' && !Array.isArray(pending.dokumen_data) ? pending.dokumen_data : {};
+    } else {
+      const freeRows = await db(`dokumen_gratis_mitra?select=id,jenis&driver_slug=eq.${e(driver.slug)}&jenis=eq.surat_jalan&digunakan_pada=is.null&order=dibuat_pada.asc&limit=1`);
+      gratis = freeRows[0];
+      if (!gratis) return jawab({ ok: false, error: 'Pembayaran donasi wajib diselesaikan sebelum dokumen diterbitkan.' }, 402);
+      jenis = gratis.jenis;
+      if (jenis !== 'surat_jalan') return jawab({ ok: false, error: 'Kuota gratis hanya berlaku untuk surat jalan.' }, 403);
+      data = body.data && typeof body.data === 'object' && !Array.isArray(body.data) ? body.data : {};
     }
-    const jenis = pending.dokumen_jenis;
-    if (!['invoice','surat_jalan'].includes(jenis)) return jawab({ ok: false, error: 'Jenis dokumen pada pembayaran tidak valid.' }, 400);
-    const data = pending.dokumen_data && typeof pending.dokumen_data === 'object' && !Array.isArray(pending.dokumen_data) ? pending.dokumen_data : {};
+    if (!['invoice','surat_jalan'].includes(jenis)) return jawab({ ok: false, error: 'Jenis dokumen tidak valid.' }, 400);
     const err = validasi(data, jenis);
     if (err) return jawab({ ok: false, error: err }, 400);
     const aman: Record<string, unknown> = {
@@ -115,9 +127,16 @@ Deno.serve(async req => {
     const token = crypto.randomUUID().replaceAll('-', '');
     const created = await db('manual_documents?select=id,jenis,nomor,token,status,data,revisi,dibuat_pada', {
       method: 'POST', headers: { Prefer: 'return=representation' },
-      body: JSON.stringify({ jenis, token, driver_slug: driver.slug, data: aman, kas_pending_id: paymentId }),
+      body: JSON.stringify({ jenis, token, driver_slug: driver.slug, data: aman, kas_pending_id: pending ? paymentId : null, dokumen_gratis_id: gratis?.id || null }),
     });
     const row = created[0];
+    if (gratis) {
+      const used = await db(`dokumen_gratis_mitra?id=eq.${e(gratis.id)}&digunakan_pada=is.null`, {
+        method: 'PATCH', headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ digunakan_pada: new Date().toISOString(), manual_document_id: row.id }),
+      });
+      if (!used?.length) throw new Error('Kuota gratis sudah digunakan oleh permintaan lain');
+    }
     const tahun = new Date().toLocaleString('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric' });
     const nomor = jenis === 'invoice'
       ? `INV-M-${tahun}-${String(row.id).padStart(5, '0')}`
