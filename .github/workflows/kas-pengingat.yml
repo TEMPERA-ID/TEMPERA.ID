@@ -1,14 +1,22 @@
 # .github/workflows/kas-pengingat.yml
-# Pengingat kas WA ke driver yang belum lunas. Berjalan TIAP HARI sekitar 09.00 WIB; fungsi kas-pengingat sendiri
-# yang memutuskan: hanya mengirim pada tanggal 1, 8, 15, 22, 29 (WIB), hari lain langsung selesai tanpa mengirim apa pun.
-# Maksimal 1 pesan per driver per hari (tabel kas_pengingat_log). Ringkasan dikirim ke Telegram admin.
+# Pengingat kas WA ke driver yang belum lunas. Jadwal utama 09.00 WIB dengan retry 09.15 dan 09.30 WIB.
+# Fungsi kas-pengingat hanya mengirim pada tanggal 1, 8, 15, 22, 29 WIB.
+# Retry aman karena tabel kas_pengingat_log mencegah pesan ganda per driver/tanggal/jenis.
+# Push perubahan workflow juga menjalankan pengecekan hari ini; workflow_dispatch untuk pemicu manual.
 # Rahasia GitHub: MIDTRANS_CEK_KEY (sama dengan workflow Cek Midtrans).
 name: Pengingat Kas
 
 on:
   schedule:
-    - cron: '0 2 * * *'    # 02.00 UTC = 09.00 WIB (GitHub biasanya terlambat beberapa menit)
+    - cron: '0 2 * * *'    # 09.00 WIB
+    - cron: '15 2 * * *'   # retry 09.15 WIB
+    - cron: '30 2 * * *'   # retry 09.30 WIB
   workflow_dispatch: {}
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/kas-pengingat.yml'
 
 permissions:
   contents: read
