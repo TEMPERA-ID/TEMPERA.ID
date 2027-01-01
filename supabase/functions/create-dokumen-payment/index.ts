@@ -77,6 +77,10 @@ Deno.serve(async req => {
       payment_status:d.payment_status||'belum_dicatat',paid_amount:d.paid_amount==null?0:Number(d.paid_amount),
       payment_note:bersih(d.payment_note,200),
     });
+    if (jenis === 'surat_jalan') {
+      const free = await db(`dokumen_gratis_mitra?select=id&driver_slug=eq.${e(driver.slug)}&jenis=eq.surat_jalan&digunakan_pada=is.null&limit=1`);
+      if (free?.length) return jawab({ok:true,gratis:true,jenis:'surat_jalan',driver_name:driver.name});
+    }
     const serverKey = Deno.env.get('MIDTRANS_SERVER_KEY');
     if (!serverKey) throw new Error('MIDTRANS_SERVER_KEY belum diatur');
     const orderId = `KAS-DOKUMEN-${driver.slug}-${Date.now()}${Math.floor(Math.random()*900+100)}`.slice(0,80);
